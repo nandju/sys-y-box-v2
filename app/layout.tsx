@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import { DM_Sans, DM_Serif_Display, Poppins } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { CartProvider } from '@/components/boty/cart-context'
+import { SettingsProvider } from '@/components/settings-provider'
+import { getSettings } from '@/lib/get-settings'
 import './globals.css'
 
 const dmSerifDisplay = DM_Serif_Display({
@@ -34,21 +36,26 @@ export const metadata: Metadata = {
   },
 }
 
+// Un réglage modifié dans Supabase (numéro WhatsApp...) apparaît en une minute environ.
+export const revalidate = 60
+
 export const viewport: Viewport = {
   themeColor: '#FCF8EF',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const settings = await getSettings()
+
   return (
     <html lang="fr" className="bg-background">
       <body className={`${poppins.variable} ${dmSerifDisplay.variable} ${dmSans.variable} font-sans antialiased`}>
-        <CartProvider>
-          {children}
-        </CartProvider>
+        <SettingsProvider settings={settings}>
+          <CartProvider>{children}</CartProvider>
+        </SettingsProvider>
         <Analytics />
       </body>
     </html>

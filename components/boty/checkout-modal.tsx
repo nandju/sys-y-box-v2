@@ -1,204 +1,227 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
+import { CheckCircle2, MessageCircle } from "lucide-react"
 import { useCart } from "./cart-context"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { useSettings } from "@/components/settings-provider"
+import { whatsappLink } from "@/lib/settings"
+import { createUuid, formatPrice } from "@/lib/utils"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
+const emptyForm = { name: "", phone: "", address: "", notes: "", website: "" }
+
+interface Confirmation {
+  orderNumber: string
+  total: number
+}
+
 export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const { items, subtotal, clearCart } = useCart()
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    address: "",
-    notes: ""
-  })
+  const { items, subtotal, clearCart, setIsOpen } = useCart()
+  const { whatsappNumber } = useSettings()
+  const [form, setForm] = useState(emptyForm)
+  const [requestId, setRequestId] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState("")
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [e.target.name]: e.target.value
-    }))
-  }
+  // Un identifiant par panier : cliquer deux fois ne crée pas deux commandes.
+  useEffect(() => {
+    if (isOpen) setRequestId(createUuid())
+  }, [isOpen, items])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSubmitting(true)
+  const setField = (field: keyof typeof emptyForm) => (e: { target: { value: string } }) =>
+    setForm((prev) => ({ ...prev, [field]: e.target.value }))
 
-    try {
-      // Préparation des données de commande
-      const orderData = {
-        customer: {
-          name: formData.name,
-          phone: formData.phone,
-          email: formData.email || undefined,
-          address: formData.address,
-          notes: formData.notes || undefined,
-        },
-        items: items.map(item => ({
-          id: item.id,
-          name: item.name,
-          description: item.description,
-          price: item.price,
-          quantity: item.quantity,
-          image: item.image,
-        })),
-        subtotal: subtotal,
-        shipping: 0,
-        total: subtotal,
-        currency: "FCFA",
-        paymentMethod: "Email",
-      }
-
-      // Envoi de la notification email via API
-      const apiResponse = await fetch('/api/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(orderData),
-      })
-
-      const apiResult = await apiResponse.json()
-
-      if (!apiResponse.ok) {
-        console.error('Erreur API:', apiResult.error)
-        throw new Error('Erreur lors de l\'envoi de la commande')
-      }
-
-      // Commande réussie
-      console.log('Commande créée avec succès:', apiResult.orderId)
-      console.log('Notification email envoyée:', apiResult.emailSent)
-
-      // Clear cart after successful order
-      clearCart()
-      setIsSubmitting(false)
-      onClose()
-
-      // Alert de confirmation
-      alert(`✅ Commande effectuée avec succès !\n\nNuméro de commande: ${apiResult.orderId}\n\nVous recevrez une confirmation par email.\nNous vous contacterons bientôt pour finaliser votre commande.`)
-    } catch (error) {
-      console.error('Erreur lors de la commande:', error)
-      setIsSubmitting(false)
-      alert('Une erreur est survenue lors de la commande. Veuillez réessayer.')
+  const handleClose = () => {
+    if (isSubmitting) return
+    onClose()
+    setError("")
+    if (confirmation) {
+      setConfirmation(null)
+      setIsOpen(false)
     }
   }
 
-  if (items.length === 0) return null
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    setError("")
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          requestId,
+          items: items.map(({ id, size, quantity }) => ({ id, size, quantity })),
+        }),
+      })
+      const result = await response.json().catch(() => null)
+
+      if (!response.ok || !result?.orderNumber) {
+        setError(result?.error ?? "Une erreur est survenue. Veuillez réessayer.")
+        return
+      }
+
+      setConfirmation(result)
+      setForm(emptyForm)
+      clearCart()
+    } catch {
+      setError("Connexion impossible. Vérifiez votre réseau puis réessayez.")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  if (items.length === 0 && !confirmation) return null
+
+  if (confirmation) {
+    const whatsapp = whatsappLink(
+      whatsappNumber,
+      `Bonjour, je viens de passer la commande ${confirmation.orderNumber} sur votre site.`,
+    )
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+        <DialogContent className="sm:max-w-[440px] text-center">
+          <DialogHeader className="items-center sm:text-center">
+            <CheckCircle2 className="w-14 h-14 text-[#C8982C]" />
+            <DialogTitle className="font-serif text-2xl text-[#572D15]">Commande enregistrée !</DialogTitle>
+            <DialogDescription>
+              Merci pour votre confiance. Nous vous appellerons pour confirmer la livraison.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="bg-[#FCF8EF] rounded-lg p-4 text-[#572D15]">
+            <p className="text-sm">Numéro de commande</p>
+            <p className="text-lg font-semibold tracking-wide">{confirmation.orderNumber}</p>
+            <p className="text-sm mt-2">Total : {formatPrice(confirmation.total)}</p>
+          </div>
+          {whatsapp && (
+            <Button asChild variant="outline" className="border-[#C8982C] text-[#572D15]">
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer">
+                <MessageCircle className="w-4 h-4" />
+                Écrire sur WhatsApp
+              </a>
+            </Button>
+          )}
+          <Button onClick={handleClose} className="bg-[#572D15] text-[#FCF8EF] hover:bg-[#2B160C]">
+            Fermer
+          </Button>
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl text-[#572D15]">
-            Finaliser votre commande
-          </DialogTitle>
+          <DialogTitle className="font-serif text-2xl text-[#572D15]">Finaliser votre commande</DialogTitle>
           <DialogDescription>
-            Remplissez vos informations pour finaliser votre commande
+            Laissez vos coordonnées, nous vous contacterons pour la livraison.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Order Summary */}
           <div className="bg-[#FCF8EF] p-4 rounded-lg space-y-2">
             <h3 className="font-medium text-[#572D15]">Récapitulatif de commande</h3>
-            {items.map(item => (
-              <div key={item.id} className="flex justify-between text-sm">
-                <span>{item.name} (x{item.quantity})</span>
-                <span>{(item.price * item.quantity).toLocaleString()} FCFA</span>
+            {items.map((item) => (
+              <div key={item.key} className="flex justify-between gap-4 text-sm">
+                <span>
+                  {item.name}, {item.size} (x{item.quantity})
+                </span>
+                <span className="whitespace-nowrap">{formatPrice(item.price * item.quantity)}</span>
               </div>
             ))}
             <div className="flex justify-between font-medium text-[#572D15] pt-2 border-t border-[#C8982C]">
               <span>Total</span>
-              <span>{subtotal.toLocaleString()} FCFA</span>
+              <span>{formatPrice(subtotal)}</span>
             </div>
           </div>
 
-          {/* Personal Information */}
           <div className="space-y-3">
             <div>
               <Label htmlFor="name" className="text-[#572D15]">Nom complet *</Label>
               <Input
                 id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
+                value={form.name}
+                onChange={setField("name")}
                 required
+                maxLength={120}
+                autoComplete="name"
                 placeholder="Votre nom"
                 className="mt-1"
               />
             </div>
-
             <div>
               <Label htmlFor="phone" className="text-[#572D15]">Téléphone *</Label>
               <Input
                 id="phone"
-                name="phone"
                 type="tel"
-                value={formData.phone}
-                onChange={handleChange}
+                value={form.phone}
+                onChange={setField("phone")}
                 required
-                placeholder="+225 XX XX XX XX XX"
+                maxLength={40}
+                autoComplete="tel"
+                placeholder="07 XX XX XX XX"
                 className="mt-1"
               />
             </div>
-
-            <div>
-              <Label htmlFor="email" className="text-[#572D15]">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="votre@email.com"
-                className="mt-1"
-              />
-            </div>
-
             <div>
               <Label htmlFor="address" className="text-[#572D15]">Adresse de livraison *</Label>
               <Input
                 id="address"
-                name="address"
-                value={formData.address}
-                onChange={handleChange}
+                value={form.address}
+                onChange={setField("address")}
                 required
-                placeholder="Votre adresse complète"
+                maxLength={300}
+                autoComplete="street-address"
+                placeholder="Commune, quartier, point de repère"
                 className="mt-1"
               />
             </div>
-
             <div>
               <Label htmlFor="notes" className="text-[#572D15]">Notes supplémentaires</Label>
               <Textarea
                 id="notes"
-                name="notes"
-                value={formData.notes}
-                onChange={handleChange}
-                placeholder="Instructions spéciales, date de livraison souhaitée, etc."
+                value={form.notes}
+                onChange={setField("notes")}
+                maxLength={1000}
+                placeholder="Date de livraison souhaitée, message à inscrire, etc."
                 className="mt-1"
               />
             </div>
           </div>
 
-          {/* Submit Button */}
-          <div className="flex gap-3 pt-4">
+          {/* Piège à robots, invisible pour les clients */}
+          <input
+            type="text"
+            name="website"
+            value={form.website}
+            onChange={setField("website")}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
+
+          {error && (
+            <p role="alert" className="text-sm text-[#AA2D25]">
+              {error}
+            </p>
+          )}
+
+          <div className="flex gap-3 pt-2">
             <Button
               type="button"
               variant="outline"
-              onClick={onClose}
+              onClick={handleClose}
+              disabled={isSubmitting}
               className="flex-1 border-[#C8982C] text-[#572D15]"
             >
               Annuler
@@ -208,7 +231,7 @@ export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
               disabled={isSubmitting}
               className="flex-1 bg-[#572D15] text-[#FCF8EF] hover:bg-[#2B160C]"
             >
-              {isSubmitting ? "Traitement en cours..." : "Confirmer la commande"}
+              {isSubmitting ? "Envoi en cours…" : "Confirmer la commande"}
             </Button>
           </div>
         </form>

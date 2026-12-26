@@ -161,7 +161,7 @@ export const products: Record<string, Product> = {
     details: "Le bouquet classic est notre proposition élégante pour les occasions standards. Composition florale soigneusement arrangée avec des fleurs de saison.",
     howToUse: "Livré avec instructions de soin pour maximiser la durée de vie des fleurs. Idéal pour les anniversaires et les remerciements.",
     ingredients: "Fleurs de saison fraîches, feuillage, emballage élégant.",
-    delivery: "Livraison gratuite partout en Abidjan et environs. Délai de livraison: 1-3 jours ouvrables.",
+    delivery: "Livraison gratuite à Abidjan et environs. Délai de livraison: 1-3 jours ouvrables.",
     badge: "Nouveau",
     category: "bouquets"
   },
@@ -177,7 +177,7 @@ export const products: Record<string, Product> = {
     details: "Le bouquet premium utilise des fleurs rares et des arrangements sophistiqués. Pour les occasions vraiment spéciales.",
     howToUse: "Livré avec soins spécialisés pour les fleurs premium. Instructions détaillées incluses.",
     ingredients: "Fleurs premium rares, feuillage luxueux, emballage signature.",
-    delivery: "Livraison prioritaire partout en Abidjan et environs. Délai de livraison: 1-2 jours ouvrables.",
+    delivery: "Livraison prioritaire à Abidjan et environs. Délai de livraison: 1-2 jours ouvrables.",
     badge: null,
     category: "bouquets"
   },
@@ -224,7 +224,7 @@ export const categories = [
 export const filterCategories = ["all", "femme", "homme", "bouquets"] as const
 
 export const getProductById = (id: string): Product | undefined => {
-  return products[id]
+  return Object.hasOwn(products, id) ? products[id] : undefined
 }
 
 export const getProductsByCategory = (category: Category): Product[] => {

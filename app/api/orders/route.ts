@@ -1,116 +1,118 @@
-/**
- * API Route pour la création de commandes et envoi de notifications email
- * POST /api/orders
- */
+import { randomInt } from "node:crypto"
+import { getProductById } from "@/lib/products"
+import {
+  errorResponse,
+  readJson,
+  readPhone,
+  readText,
+  readUuid,
+  RequestError,
+} from "@/lib/request-validation"
+import { checkSpam } from "@/lib/spam-guard"
+import { getSupabase } from "@/lib/supabase/server"
 
-import { NextRequest, NextResponse } from "next/server";
-import { sendOrderNotification, generateOrderNumber, formatOrderDate } from "@/lib/email/order-email";
-import { OrderItem, OrderCustomer, OrderEmailData } from "@/types/order";
-
-interface CreateOrderRequest {
-  customer: {
-    name: string;
-    phone: string;
-    email?: string;
-    address: string;
-    notes?: string;
-  };
-  items: OrderItem[];
-  subtotal: number;
-  shipping: number;
-  total: number;
-  currency: string;
-  paymentMethod: string;
+interface OrderLine {
+  product_id: string
+  name: string
+  size: string
+  price: number
+  quantity: number
+  image: string
 }
 
-// Set d'IDs de commandes déjà traitées pour éviter les doublons
-const processedOrderIds = new Set<string>();
+const MAX_LINES = 50
+const MAX_QUANTITY = 99
 
-export async function POST(request: NextRequest) {
+/** Les prix viennent toujours du catalogue, jamais du navigateur du client. */
+function readItems(value: unknown): OrderLine[] {
+  if (!Array.isArray(value) || value.length === 0) throw new RequestError("Votre panier est vide.")
+  if (value.length > MAX_LINES) throw new RequestError("Votre panier contient trop d'articles.")
+
+  return value.map((entry: unknown) => {
+    const line = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>
+    const product = typeof line.id === "string" ? getProductById(line.id) : undefined
+    if (!product) throw new RequestError("Un article de votre panier n'est plus disponible.")
+
+    const size = product.sizes.find((s) => s === line.size)
+    if (!size) throw new RequestError(`${product.name} : la taille choisie n'est pas disponible.`)
+
+    const quantity = line.quantity
+    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+      throw new RequestError(`${product.name} : quantité invalide.`)
+    }
+
+    return {
+      product_id: product.id,
+      name: product.name,
+      size,
+      price: product.price,
+      quantity,
+      image: product.image,
+    }
+  })
+}
+
+/** Exemple : SYS-261226-K7M2Q (sans 0, O, 1 ni I pour éviter les erreurs au téléphone). */
+function generateOrderNumber(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+  const date = new Date().toISOString().slice(2, 10).replace(/-/g, "")
+  const code = Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join("")
+  return `SYS-${date}-${code}`
+}
+
+export async function POST(request: Request) {
   try {
-    const body: CreateOrderRequest = await request.json();
+    const body = await readJson(request)
+    // Champ invisible : seul un robot le remplit.
+    if (body.website) throw new RequestError("Demande invalide.")
 
-    // Validation des données requises
-    if (!body.customer?.name || !body.customer?.phone || !body.customer?.address) {
-      return NextResponse.json(
-        { error: "Informations client incomplètes" },
-        { status: 400 }
-      );
+    const requestId = readUuid(body.requestId)
+    const order = {
+      request_id: requestId,
+      customer_name: readText(body.name, "Nom", 120),
+      customer_phone: readPhone(body.phone),
+      customer_address: readText(body.address, "Adresse", 300),
+      notes: readText(body.notes, "Notes", 1000, false),
+      items: readItems(body.items),
+    }
+    const total = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+
+    const supabase = getSupabase()
+    if (!supabase) {
+      console.error("SUPABASE_URL ou SUPABASE_SECRET_KEY manquant dans .env.local")
+      throw new RequestError("Les commandes sont momentanément indisponibles.", 503)
     }
 
-    if (!body.items || body.items.length === 0) {
-      return NextResponse.json(
-        { error: "Aucun article dans la commande" },
-        { status: 400 }
-      );
+    const findExisting = async () => {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("order_number, total")
+        .eq("request_id", requestId)
+        .maybeSingle()
+      if (error) throw new Error(`Lecture de la commande impossible : ${error.message}`)
+      return data && { orderNumber: data.order_number as string, total: data.total as number }
     }
 
-    // Génération d'un ID unique pour cette commande
-    const orderId = generateOrderNumber();
+    // Double clic ou connexion coupée : on renvoie la commande déjà enregistrée.
+    const existing = await findExisting()
+    if (existing) return Response.json(existing)
 
-    // Vérification anti-doublon
-    if (processedOrderIds.has(orderId)) {
-      console.warn(`Commande ${orderId} déjà traitée, ignorée`);
-      return NextResponse.json(
-        { error: "Commande déjà traitée" },
-        { status: 409 }
-      );
+    await checkSpam(supabase, "orders", order.customer_phone)
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const orderNumber = generateOrderNumber()
+      const { error } = await supabase
+        .from("orders")
+        .insert({ ...order, total, order_number: orderNumber })
+
+      if (!error) return Response.json({ orderNumber, total }, { status: 201 })
+      if (error.code !== "23505") throw new Error(`Enregistrement impossible : ${error.message}`)
+
+      const duplicate = await findExisting()
+      if (duplicate) return Response.json(duplicate)
     }
-
-    // Marquer comme traité
-    processedOrderIds.add(orderId);
-
-    // Nettoyage automatique des IDs traités (après 1 heure)
-    setTimeout(() => {
-      processedOrderIds.delete(orderId);
-    }, 60 * 60 * 1000);
-
-    // Préparation des données pour l'email
-    const orderEmailData: OrderEmailData = {
-      orderNumber: orderId,
-      orderDate: formatOrderDate(),
-      customer: {
-        name: body.customer.name,
-        phone: body.customer.phone,
-        email: body.customer.email,
-        address: body.customer.address,
-        notes: body.customer.notes,
-      },
-      items: body.items,
-      subtotal: body.subtotal,
-      shipping: body.shipping,
-      total: body.total,
-      currency: body.currency || "FCFA",
-      paymentMethod: body.paymentMethod || "WhatsApp",
-      paymentStatus: "En attente",
-      orderStatus: "Nouvelle commande",
-    };
-
-    // Envoi de la notification email
-    const emailResult = await sendOrderNotification(orderEmailData);
-
-    if (!emailResult.success) {
-      console.error("Échec de l'envoi d'email:", emailResult.error);
-      // On ne bloque pas la commande si l'email échoue, mais on log l'erreur
-      // Dans un système de production, on pourrait mettre en place un système de retry
-    }
-
-    // Réponse succès
-    return NextResponse.json({
-      success: true,
-      orderId,
-      emailSent: emailResult.success,
-      emailMessageId: emailResult.messageId,
-      message: "Commande créée avec succès",
-    });
+    throw new Error("Aucun numéro de commande disponible")
   } catch (error) {
-    console.error("Erreur lors de la création de commande:", error);
-    return NextResponse.json(
-      {
-        error: "Erreur lors de la création de commande",
-        details: error instanceof Error ? error.message : "Erreur inconnue",
-      },
-      { status: 500 }
-    );
+    return errorResponse(error)
   }
 }

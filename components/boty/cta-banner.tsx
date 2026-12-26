@@ -41,7 +41,7 @@ export function CTABanner() {
           {/* Background Image */}
           <Image
             src="/image/page-accueil/motazphotography-package-6909091_1920.jpg"
-            alt="Natural ingredients"
+            alt="Coffret cadeau personnalisé"
             fill
             className="object-cover"
           />
@@ -65,7 +65,7 @@ export function CTABanner() {
               </div>
               <div className="flex items-center gap-3 text-[#FCF8EF]/90">
                 <Globe className="w-5 h-5 flex-shrink-0" strokeWidth={1} />
-                <span className="text-base">Livraison rapide partout en France</span>
+                <span className="text-base">Livraison rapide partout en Côte d'Ivoire</span>
               </div>
             </div>
           </div>

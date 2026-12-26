@@ -1,21 +1,37 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { Suspense, useState, useEffect, useRef } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import { ShoppingBag, SlidersHorizontal, X } from "lucide-react"
 import { Header } from "@/components/boty/header"
 import { Footer } from "@/components/boty/footer"
 import { useCart } from "@/components/boty/cart-context"
+import { formatPrice } from "@/lib/utils"
 import { getAllProducts, type Product, filterCategories } from "@/lib/products"
 import SpecialOrderBubble from "@/components/special-order-bubble/SpecialOrderBubble"
 
+type Filter = (typeof filterCategories)[number]
+
 export default function ShopPage() {
-  const [selectedCategory, setSelectedCategory] = useState<(typeof filterCategories)[number]>("all")
+  return (
+    <Suspense>
+      <ShopContent />
+    </Suspense>
+  )
+}
+
+function ShopContent() {
+  const router = useRouter()
+  const param = useSearchParams().get("category")
+  // La catégorie vient de l'adresse : les liens du pied de page et le bouton retour fonctionnent.
+  const selectedCategory: Filter = filterCategories.find((c) => c === param) ?? "all"
+  const setSelectedCategory = (category: Filter) =>
+    router.push(category === "all" ? "/shop" : `/shop?category=${category}`, { scroll: false })
   const [showFilters, setShowFilters] = useState(false)
   const [isVisible, setIsVisible] = useState(false)
   const gridRef = useRef<HTMLDivElement>(null)
-  const { addItem } = useCart()
 
   const products = getAllProducts()
   const filteredProducts = selectedCategory === "all"
@@ -77,7 +93,7 @@ export default function ShopPage() {
               className="lg:hidden inline-flex items-center gap-2 text-sm text-foreground"
             >
               <SlidersHorizontal className="w-4 h-4" />
-              Filters
+              Filtres
             </button>
 
             {/* Desktop Categories */}
@@ -108,7 +124,7 @@ export default function ShopPage() {
             <div className="lg:hidden fixed inset-0 z-50 bg-background">
               <div className="p-6">
                 <div className="flex items-center justify-between mb-8">
-                  <h2 className="font-serif text-2xl text-foreground">Filters</h2>
+                  <h2 className="font-serif text-2xl text-foreground">Filtres</h2>
                   <button
                     type="button"
                     onClick={() => setShowFilters(false)}
@@ -219,17 +235,11 @@ function ProductCard({
           {/* Quick add button */}
           <button
             type="button"
-            className="absolute bottom-4 right-4 w-12 h-12 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 boty-transition boty-shadow"
+            className="absolute bottom-4 right-4 w-12 h-12 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center lg:opacity-0 lg:translate-y-2 lg:group-hover:opacity-100 lg:group-hover:translate-y-0 focus-visible:opacity-100 boty-transition boty-shadow"
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
-              addItem({
-                id: product.id,
-                name: product.name,
-                description: product.description,
-                price: product.price,
-                image: product.image
-              })
+              addItem(product)
             }}
             aria-label="Ajouter au panier"
           >
@@ -242,10 +252,10 @@ function ProductCard({
           <h3 className="font-serif text-xl text-foreground mb-1">{product.name}</h3>
           <p className="text-sm text-muted-foreground mb-4">{product.description}</p>
           <div className="flex items-center gap-2">
-            <span className="text-lg font-medium text-foreground">{product.price.toLocaleString()} FCFA</span>
+            <span className="text-lg font-medium text-foreground">{formatPrice(product.price)}</span>
             {product.originalPrice && (
               <span className="text-sm text-muted-foreground line-through">
-                {product.originalPrice.toLocaleString()} FCFA
+                {formatPrice(product.originalPrice)}
               </span>
             )}
           </div>

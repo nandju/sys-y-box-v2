@@ -1,8 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  // Les photos sont déjà compressées dans /public.
   images: {
     unoptimized: true,
   },

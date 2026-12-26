@@ -308,3 +308,40 @@
     align-items: flex-end;
   }
 }
+.contactFields {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  text-align: left;
+}
+
+.contactFields label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: #572d15;
+}
+
+.contactFields input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #c8982c;
+  border-radius: 10px;
+  background: #fff;
+  color: #2b160c;
+  font-size: 16px; /* évite le zoom automatique sur iPhone */
+}
+
+.errorText {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #aa2d25;
+}
+
+.whatsappLink {
+  display: block;
+  margin-bottom: 14px;
+  text-align: center;
+  color: #572d15;
+  text-decoration: underline;
+}

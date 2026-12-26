@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { ShoppingBag } from "lucide-react"
 import { useCart } from "./cart-context"
+import { formatPrice } from "@/lib/utils"
 import { products, categories, getProductsByCategory, type Category, type Product } from "@/lib/products"
 
 export function ProductGrid() {
@@ -163,13 +164,7 @@ export function ProductGrid() {
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      addItem({
-                        id: product.id,
-                        name: product.name,
-                        description: product.description,
-                        price: product.price,
-                        image: product.image
-                      })
+                      addItem(product)
                     }}
                     aria-label="Ajouter au panier"
                   >
@@ -182,10 +177,10 @@ export function ProductGrid() {
                   <h3 className="font-serif text-sm sm:text-base lg:text-lg text-[#572D15] mb-1 line-clamp-1">{product.name}</h3>
                   <p className="text-xs sm:text-sm text-[#2B160C] mb-2 sm:mb-3 line-clamp-2">{product.description}</p>
                   <div className="flex items-center flex-wrap gap-1 sm:gap-2">
-                    <span className="text-sm sm:text-base font-medium text-[#572D15]">{product.price.toLocaleString()} FCFA</span>
+                    <span className="text-sm sm:text-base font-medium text-[#572D15]">{formatPrice(product.price)}</span>
                     {product.originalPrice && (
                       <span className="text-xs sm:text-sm text-[#2B160C] line-through">
-                        {product.originalPrice.toLocaleString()} FCFA
+                        {formatPrice(product.originalPrice)}
                       </span>
                     )}
                   </div>

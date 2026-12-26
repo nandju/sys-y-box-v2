@@ -1,96 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Image from "next/image";
+import { useSettings } from "@/components/settings-provider";
+import { whatsappLink } from "@/lib/settings";
+import { createUuid } from "@/lib/utils";
+import { QUESTIONS, type QuestionId } from "@/lib/special-request";
 import styles from "./SpecialOrderBubble.module.css";
 
 /**
  * Bulle "Commande spéciale" — SYS'Y BOX EVENTS
- * -------------------------------------------------
- * 3 étapes :
- *  1. Avatar + bulle de dialogue (invitation à cliquer)
- *  2. Popup questionnaire "Trouver le cadeau parfait" (5 questions)
- *  3. Avatar de validation (commande confirmée)
- *
- * Placez ce fichier + SpecialOrderBubble.module.css dans /components,
- * et vos 3 images dans /public/images/avatars/ :
- *   - avatar-invitation.png   (étape 1, bulle sur page)
- *   - avatar-popup.png        (étape 2, en-tête du popup)
- *   - avatar-confirmation.png (étape 3, écran de confirmation)
+ *  1. Invitation à cliquer
+ *  2. Questionnaire (5 questions) puis coordonnées du client
+ *  3. Confirmation, une fois la demande enregistrée dans Supabase
  */
 
 type Step = "bubble" | "popup" | "confirmation";
-
-type QuestionId = "pour_qui" | "occasion" | "budget" | "style" | "delai";
-
-interface Question {
-  id: QuestionId;
-  number: string;
-  label: string;
-  options: string[];
-}
-
-const QUESTIONS: Question[] = [
-  {
-    id: "pour_qui",
-    number: "01",
-    label: "Pour qui ?",
-    options: [
-      "Mon/ma partenaire",
-      "Un(e) ami(e)",
-      "Un membre de ma famille",
-      "Un(e) collègue",
-    ],
-  },
-  {
-    id: "occasion",
-    number: "02",
-    label: "Pour quelle occasion ?",
-    options: [
-      "Anniversaire",
-      "Amour",
-      "Naissance",
-      "Remerciement",
-      "Sans occasion particulière",
-    ],
-  },
-  {
-    id: "budget",
-    number: "03",
-    label: "Quel budget ?",
-    options: [
-      "20 000 – 30 000 FCFA",
-      "30 000 – 50 000 FCFA",
-      "50 000 – 70 000 FCFA",
-      "70 000 – 100 000 FCFA",
-      "100 000 FCFA et plus",
-    ],
-  },
-  {
-    id: "style",
-    number: "04",
-    label: "Quel style ?",
-    options: ["Élégant & sobre", "Gourmand", "Cocooning", "Romantique", "Fun & coloré"],
-  },
-  {
-    id: "delai",
-    number: "05",
-    label: "Pour quand ?",
-    options: [
-      "Cette semaine",
-      "Dans 2 à 3 semaines",
-      "Le mois prochain",
-      "Je regarde simplement",
-    ],
-  },
-];
 
 export default function SpecialOrderBubble() {
   const [step, setStep] = useState<Step>("bubble");
   const [openQuestion, setOpenQuestion] = useState<QuestionId | null>("pour_qui");
   const [answers, setAnswers] = useState<Partial<Record<QuestionId, string>>>({});
 
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [website, setWebsite] = useState("");
+  const [requestId, setRequestId] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const { whatsappNumber } = useSettings();
+
   const allAnswered = QUESTIONS.every((q) => answers[q.id]);
+  const whatsapp = whatsappLink(
+    whatsappNumber,
+    "Bonjour, je viens d'envoyer une demande de commande spéciale sur votre site."
+  );
+
+  function open() {
+    setRequestId(createUuid());
+    setStep("popup");
+  }
 
   function selectAnswer(id: QuestionId, value: string) {
     setAnswers((prev) => ({ ...prev, [id]: value }));
@@ -99,16 +48,35 @@ export default function SpecialOrderBubble() {
     setOpenQuestion(next ? next.id : null);
   }
 
-  function submit() {
-    if (!allAnswered) return;
-    // TODO: envoyer `answers` à votre backend / API / webhook ici
-    setStep("confirmation");
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!allAnswered || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/special-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId, name, phone, answers, website }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        setError(result?.error ?? "Une erreur est survenue. Veuillez réessayer.");
+        return;
+      }
+      setStep("confirmation");
+    } catch {
+      setError("Connexion impossible. Vérifiez votre réseau puis réessayez.");
+    } finally {
+      setSending(false);
+    }
   }
 
   function reset() {
     setStep("bubble");
     setOpenQuestion("pour_qui");
     setAnswers({});
+    setError("");
   }
 
   return (
@@ -134,7 +102,7 @@ export default function SpecialOrderBubble() {
             <button
               type="button"
               className={styles.ctaButton}
-              onClick={() => setStep("popup")}
+              onClick={open}
             >
               🎁 Commande spéciale <span aria-hidden>›</span>
             </button>
@@ -212,14 +180,60 @@ export default function SpecialOrderBubble() {
               })}
             </div>
 
-            <button
-              type="button"
-              className={styles.submitButton}
-              disabled={!allAnswered}
-              onClick={submit}
-            >
-              C&apos;est parti ! <span aria-hidden>›</span>
-            </button>
+            <form onSubmit={submit}>
+              <div className={styles.contactFields}>
+                <label>
+                  Votre nom *
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={120}
+                    autoComplete="name"
+                    required
+                  />
+                </label>
+                <label>
+                  Votre téléphone *
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    maxLength={40}
+                    placeholder="07 XX XX XX XX"
+                    autoComplete="tel"
+                    required
+                  />
+                </label>
+              </div>
+
+              {/* Piège à robots, invisible pour les clients */}
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
+
+              {error && (
+                <p className={styles.errorText} role="alert">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className={styles.submitButton}
+                disabled={!allAnswered || sending}
+              >
+                {sending ? "Envoi en cours…" : "Envoyer ma demande"}{" "}
+                <span aria-hidden>›</span>
+              </button>
+            </form>
           </div>
         </div>
       )}
@@ -249,26 +263,28 @@ export default function SpecialOrderBubble() {
 
             <div className={styles.checkCircle}>✓</div>
 
-            <h2 className={styles.popupTitle}>Commande confirmée !</h2>
+            <h2 className={styles.popupTitle}>Demande envoyée !</h2>
             <p className={styles.confirmationText}>
               Merci pour votre confiance !
               <br />
-              Votre commande a bien été enregistrée.
+              Votre demande a bien été enregistrée.
               <br />
-              Nous préparons votre box avec soin et vous tiendrons informé(e) très
-              bientôt.
+              Nous vous contacterons très bientôt au numéro indiqué.
             </p>
             <p className={styles.signature}>À très vite ! 🤎</p>
 
-            <button
-              type="button"
-              className={styles.submitButton}
-              onClick={() => {
-                /* TODO: rediriger vers /panier ou /commande */
-                reset();
-              }}
-            >
-              Voir mon panier <span aria-hidden>›</span>
+            {whatsapp && (
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.whatsappLink}
+              >
+                Écrire sur WhatsApp
+              </a>
+            )}
+            <button type="button" className={styles.submitButton} onClick={reset}>
+              Fermer
             </button>
           </div>
         </div>

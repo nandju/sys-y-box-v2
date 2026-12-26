@@ -15,7 +15,9 @@ import styles from "./PremiumFlashSale.module.css";
  */
 
 // 🔧 CONFIGURATION - ACTIVER/DÉSACTIVER LA PROMOTION
-const ENABLED = true; // Mettre à false pour désactiver le popup
+// Désactivé : ces codes promo ne sont pas encore pris en compte dans les commandes.
+// Le pop-up revient à l'étape 4, programmable depuis le tableau de bord.
+const ENABLED = false;
 
 // ⏱️ DÉLAI D'OUVERTURE (en millisecondes)
 const OPEN_DELAY = 3000; // 3 secondes après le chargement

@@ -7,8 +7,9 @@ import { useParams } from "next/navigation"
 import { ChevronLeft, Minus, Plus, ChevronDown, Heart, Award, ShoppingBag, Check } from "lucide-react"
 import { Header } from "@/components/boty/header"
 import { Footer } from "@/components/boty/footer"
-import { useCart } from "@/components/boty/cart-context"
+import { MAX_QUANTITY, useCart } from "@/components/boty/cart-context"
 import { getProductById } from "@/lib/products"
+import { formatPrice } from "@/lib/utils"
 
 const benefits = [
   { icon: Heart, label: "100% Personnalisé" },
@@ -41,13 +42,7 @@ export default function ProductPage() {
   const handleAddToCart = () => {
     if (!product) return
     
-    addItem({
-      id: product.id,
-      name: product.name,
-      description: product.tagline,
-      price: product.price,
-      image: product.image
-    })
+    addItem(product, selectedSize, quantity)
     setIsAdded(true)
     setTimeout(() => setIsAdded(false), 2000)
   }
@@ -141,10 +136,10 @@ export default function ProductPage() {
 
               {/* Price */}
               <div className="flex items-center gap-3 mb-8">
-                <span className="text-3xl font-medium text-foreground">{product.price.toLocaleString()} FCFA</span>
+                <span className="text-3xl font-medium text-foreground">{formatPrice(product.price)}</span>
                 {product.originalPrice && (
                   <span className="text-xl text-muted-foreground line-through">
-                    {product.originalPrice.toLocaleString()} FCFA
+                    {formatPrice(product.originalPrice)}
                   </span>
                 )}
               </div>
@@ -185,7 +180,7 @@ export default function ProductPage() {
                   <span className="w-8 text-center font-medium text-foreground">{quantity}</span>
                   <button
                     type="button"
-                    onClick={() => setQuantity(quantity + 1)}
+                    onClick={() => setQuantity(Math.min(MAX_QUANTITY, quantity + 1))}
                     className="w-10 h-10 rounded-full bg-background flex items-center justify-center text-foreground/60 hover:text-foreground boty-transition"
                     aria-label="Augmenter la quantité"
                   >

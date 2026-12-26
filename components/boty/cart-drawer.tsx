@@ -13,10 +13,11 @@ import {
 } from "@/components/ui/drawer"
 import { useCart } from "./cart-context"
 import { CheckoutModal } from "./checkout-modal"
+import { formatPrice } from "@/lib/utils"
 import { useState } from "react"
 
 export function CartDrawer() {
-  const { items, removeItem, updateQuantity, isOpen, setIsOpen, itemCount, subtotal, clearCart } = useCart()
+  const { items, removeItem, updateQuantity, isOpen, setIsOpen, itemCount, subtotal } = useCart()
   const [showCheckout, setShowCheckout] = useState(false)
 
   return (
@@ -45,7 +46,7 @@ export function CartDrawer() {
           ) : (
             <div className="space-y-6">
               {items.map((item) => (
-                <div key={item.id} className="flex gap-4">
+                <div key={item.key} className="flex gap-4">
                   {/* Product Image */}
                   <div className="relative w-24 h-24 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
                     <Image
@@ -59,14 +60,14 @@ export function CartDrawer() {
                   {/* Product Details */}
                   <div className="flex-1 min-w-0">
                     <h3 className="font-serif text-base text-foreground mb-1 font-semibold">{item.name}</h3>
-                    <p className="text-muted-foreground mb-3 text-sm">{item.description}</p>
+                    <p className="text-muted-foreground mb-3 text-sm">{item.size}</p>
                     
                     {/* Quantity Controls */}
                     <div className="flex items-center gap-3">
                       <div className="flex items-center border border-border rounded-full">
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                          onClick={() => updateQuantity(item.key, item.quantity - 1)}
                           className="p-1.5 hover:bg-muted boty-transition rounded-l-full"
                           aria-label="Diminuer la quantité"
                         >
@@ -75,7 +76,7 @@ export function CartDrawer() {
                         <span className="px-3 text-sm font-medium">{item.quantity}</span>
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                          onClick={() => updateQuantity(item.key, item.quantity + 1)}
                           className="p-1.5 hover:bg-muted boty-transition rounded-r-full"
                           aria-label="Augmenter la quantité"
                         >
@@ -85,7 +86,7 @@ export function CartDrawer() {
 
                       <button
                         type="button"
-                        onClick={() => removeItem(item.id)}
+                        onClick={() => removeItem(item.key)}
                         className="p-1.5 text-muted-foreground hover:text-destructive boty-transition"
                         aria-label="Supprimer l’article"
                       >
@@ -96,7 +97,7 @@ export function CartDrawer() {
 
                   {/* Price */}
                   <div className="text-right">
-                    <p className="font-medium text-foreground">{(item.price * item.quantity).toLocaleString()} FCFA</p>
+                    <p className="font-medium text-foreground">{formatPrice(item.price * item.quantity)}</p>
                   </div>
                 </div>
               ))}
@@ -110,7 +111,7 @@ export function CartDrawer() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-muted-foreground">
                 <span>Sous-total</span>
-                <span>{subtotal.toLocaleString()} FCFA</span>
+                <span>{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
                 <span>Livraison</span>
@@ -118,7 +119,7 @@ export function CartDrawer() {
               </div>
               <div className="flex justify-between text-base font-medium text-foreground pt-2 border-t border-border/50">
                 <span>Total</span>
-                <span>{subtotal.toLocaleString()} FCFA</span>
+                <span>{formatPrice(subtotal)}</span>
               </div>
             </div>
 
@@ -128,7 +129,7 @@ export function CartDrawer() {
               onClick={() => setShowCheckout(true)}
               className="w-full bg-primary text-primary-foreground py-4 rounded-full font-medium hover:bg-primary/90 boty-transition"
             >
-              Commander sur WhatsApp
+              Passer la commande
             </button>
 
             <DrawerClose asChild>
