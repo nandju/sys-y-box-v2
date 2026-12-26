@@ -10,6 +10,7 @@ export function AdminNav({ newOrders, newRequests }: { newOrders: number; newReq
     { href: "/admin/demandes", label: "Demandes", count: newRequests },
     { href: "/admin/produits", label: "Produits", count: 0 },
     { href: "/admin/promotions", label: "Promotions", count: 0 },
+    { href: "/admin/contenu", label: "Contenu", count: 0 },
     { href: "/admin/reglages", label: "Réglages", count: 0 },
   ]
 

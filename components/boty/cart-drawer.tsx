@@ -12,12 +12,14 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { maxQuantity, useCart } from "./cart-context"
+import { useSettings } from "@/components/settings-provider"
 import { CheckoutModal } from "./checkout-modal"
 import { formatPrice } from "@/lib/utils"
 import { useState } from "react"
 
 export function CartDrawer() {
   const { items, removeItem, updateQuantity, isOpen, setIsOpen, itemCount, subtotal } = useCart()
+  const { content } = useSettings()
   const [showCheckout, setShowCheckout] = useState(false)
 
   return (
@@ -114,10 +116,12 @@ export function CartDrawer() {
                 <span>Sous-total</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-muted-foreground">
-                <span>Livraison</span>
-                <span>Offerte</span>
-              </div>
+              {content.delivery_label && (
+                <div className="flex justify-between gap-4 text-muted-foreground">
+                  <span>Livraison</span>
+                  <span className="text-right">{content.delivery_label}</span>
+                </div>
+              )}
               <div className="flex justify-between text-base font-medium text-foreground pt-2 border-t border-border/50">
                 <span>Total</span>
                 <span>{formatPrice(subtotal)}</span>

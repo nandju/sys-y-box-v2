@@ -15,7 +15,7 @@ import { whatsappLink } from "@/lib/settings"
 export function SiteHeader() {
   const { setIsOpen, itemCount } = useCart()
   const { categories, products } = useCatalog()
-  const { whatsappNumber } = useSettings()
+  const { whatsappNumber, content } = useSettings()
   const whatsapp = whatsappLink(whatsappNumber, "Bonjour, je souhaite des informations sur vos box.")
   const hasPromos = products.some((product) => product.oldPrice)
 
@@ -27,9 +27,9 @@ export function SiteHeader() {
 
   return (
     <>
-      <p className="bg-[#572D15] px-4 py-2 text-center text-xs text-[#FCF8EF] sm:text-sm">
-        Commandez sans créer de compte, on vous rappelle
-      </p>
+      {content.announcement && (
+        <p className="bg-[#572D15] px-4 py-2 text-center text-xs text-[#FCF8EF] sm:text-sm">{content.announcement}</p>
+      )}
       <header className="sticky top-0 z-40 bg-white text-[#2B160C] shadow-sm">
         <div className="mx-auto grid max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4 lg:gap-x-8">
           <div className="flex items-center gap-1">

@@ -1,8 +1,4 @@
-import Link from "next/link"
-import type { ReactNode } from "react"
-import { Plus } from "lucide-react"
-import { buttonClass, cardClass } from "@/components/admin/styles"
-import { StatusBadge } from "@/components/admin/ui"
+import { ListRow, ListSection } from "@/components/admin/list"
 import { requireAdmin } from "@/lib/admin/auth"
 import { formatPeriod, promotionState, requireSupabase } from "@/lib/admin/data"
 import { formatPrice } from "@/lib/utils"
@@ -24,9 +20,9 @@ export default async function PromotionsPage() {
   return (
     <div className="space-y-8">
       <h1 className="sr-only">Promotions</h1>
-      <Section title="Ventes éclair" kind="vente" empty="Aucune vente éclair." count={sales.data?.length}>
+      <ListSection title="Ventes éclair" createHref="/admin/promotions/vente/nouveau" empty="Aucune vente éclair." count={sales.data?.length}>
         {(sales.data ?? []).map((sale) => (
-          <Row
+          <ListRow
             key={sale.id}
             href={`/admin/promotions/vente/${sale.id}`}
             title={sale.title}
@@ -34,10 +30,10 @@ export default async function PromotionsPage() {
             state={promotionState(sale)}
           />
         ))}
-      </Section>
-      <Section title="Codes promo" kind="code" empty="Aucun code promo." count={codes.data?.length}>
+      </ListSection>
+      <ListSection title="Codes promo" createHref="/admin/promotions/code/nouveau" empty="Aucun code promo." count={codes.data?.length}>
         {(codes.data ?? []).map((promo) => (
-          <Row
+          <ListRow
             key={promo.code}
             href={`/admin/promotions/code/${promo.code}`}
             title={`${promo.code} : -${promo.kind === "percent" ? `${promo.value} %` : formatPrice(promo.value)}`}
@@ -45,10 +41,10 @@ export default async function PromotionsPage() {
             state={promotionState(promo)}
           />
         ))}
-      </Section>
-      <Section title="Pop-up à l'ouverture du site" kind="popup" empty="Aucun pop-up." count={popups.data?.length}>
+      </ListSection>
+      <ListSection title="Pop-up à l'ouverture du site" createHref="/admin/promotions/popup/nouveau" empty="Aucun pop-up." count={popups.data?.length}>
         {(popups.data ?? []).map((popup) => (
-          <Row
+          <ListRow
             key={popup.id}
             href={`/admin/promotions/popup/${popup.id}`}
             title={popup.title}
@@ -56,39 +52,7 @@ export default async function PromotionsPage() {
             state={promotionState(popup)}
           />
         ))}
-      </Section>
+      </ListSection>
     </div>
-  )
-}
-
-function Section(props: { title: string; kind: string; empty: string; count?: number; children: ReactNode }) {
-  return (
-    <section>
-      <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">{props.title}</h2>
-        <Link href={`/admin/promotions/${props.kind}/nouveau`} className={buttonClass}>
-          <Plus className="h-4 w-4" /> Créer
-        </Link>
-      </div>
-      {props.count ? (
-        <ul className="space-y-2">{props.children}</ul>
-      ) : (
-        <p className={`${cardClass} p-6 text-center text-sm text-[#6B5648]`}>{props.empty}</p>
-      )}
-    </section>
-  )
-}
-
-function Row(props: { href: string; title: string; text: string; state: { label: string; className: string } }) {
-  return (
-    <li>
-      <Link href={props.href} className={`${cardClass} flex items-center justify-between gap-3 p-4 hover:border-[#C8982C]`}>
-        <div className="min-w-0">
-          <p className="break-words font-semibold">{props.title}</p>
-          <p className="text-sm text-[#6B5648]">{props.text}</p>
-        </div>
-        <StatusBadge status={props.state} />
-      </Link>
-    </li>
   )
 }

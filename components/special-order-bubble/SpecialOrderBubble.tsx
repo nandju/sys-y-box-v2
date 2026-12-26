@@ -28,7 +28,7 @@ export default function SpecialOrderBubble() {
   const [requestId, setRequestId] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const { whatsappNumber } = useSettings();
+  const { whatsappNumber, content } = useSettings();
 
   const allAnswered = QUESTIONS.every((q) => answers[q.id]);
   const whatsapp = whatsappLink(
@@ -81,32 +81,29 @@ export default function SpecialOrderBubble() {
 
   return (
     <div className={styles.wrapper}>
-      {/* ÉTAPE 1 — Avatar + bulle de dialogue */}
+      {/* ÉTAPE 1 — Bouton + message au survol */}
       {step === "bubble" && (
         <div className={styles.bubbleContainer}>
-          <div className={styles.speechBubble}>
-            <p>Vous avez une commande spéciale en tête ?</p>
-            <p>Cliquez ici pour créer le cadeau parfait !</p>
+          {/* Sur ordinateur, le message apparaît au survol. Un clic dessus ouvre aussi le pop-up. */}
+          <div className={styles.speechBubble} onClick={open}>
+            <p>{content.special_question}</p>
+            <p>{content.special_text}</p>
           </div>
-          <div className={styles.avatarRow}>
-            <div className={styles.avatarCircle}>
+          <button type="button" className={styles.trigger} onClick={open}>
+            <span className={styles.avatarCircle}>
               <Image
                 src="/image/avatar/avatar-invitation.png"
-                alt="Avatar SYS'Y BOX — invitation à créer une commande spéciale"
+                alt=""
                 width={110}
                 height={110}
                 className={styles.avatarImg}
                 priority
               />
-            </div>
-            <button
-              type="button"
-              className={styles.ctaButton}
-              onClick={open}
-            >
-              🎁 Commande spéciale <span aria-hidden>›</span>
-            </button>
-          </div>
+            </span>
+            <span className={styles.ctaButton}>
+              🎁 {content.special_button} <span aria-hidden>›</span>
+            </span>
+          </button>
         </div>
       )}
 

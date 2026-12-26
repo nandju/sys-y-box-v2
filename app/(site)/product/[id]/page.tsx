@@ -13,10 +13,10 @@ export const generateStaticParams = () => []
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProductDetails(decodeURIComponent((await params).id))
   if (!product) return {}
-  return {
-    title: `${product.name} — Sys’y Box Events`,
-    description: product.description,
-  }
+  const title = `${product.name} — Sys’y Box Events`
+  const { description, image } = product
+  // Photo et texte affichés quand le lien est partagé sur WhatsApp ou Facebook.
+  return { title, description, openGraph: { title, description, images: image ? [image] : undefined } }
 }
 
 export default async function ProductPage({ params }: Props) {

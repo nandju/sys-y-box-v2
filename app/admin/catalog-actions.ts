@@ -1,39 +1,13 @@
 "use server"
 
 import { randomBytes } from "node:crypto"
-import { revalidatePath } from "next/cache"
-import type { PostgrestError } from "@supabase/supabase-js"
 import type { FormState } from "@/app/admin/actions"
-import { requireAdmin } from "@/lib/admin/auth"
 import { requireSupabase } from "@/lib/admin/data"
 import {
-  checkbox, checkPeriod, date, FieldError, images, integer, requiredInteger, slugify, text,
+  checkbox, checkPeriod, date, FieldError, images, integer, link, requiredInteger, slugify, text,
 } from "@/lib/admin/fields"
 import { removeUnusedPhotos } from "@/lib/admin/photos"
-import { safeUrl } from "@/lib/settings"
-
-/** Vérifie l'accès, traduit les erreurs, puis met le site à jour. */
-async function run(action: () => Promise<string | void>): Promise<FormState> {
-  await requireAdmin()
-  try {
-    const redirectTo = await action()
-    revalidatePath("/", "layout")
-    return { success: "Enregistré. Le site est à jour.", redirectTo: redirectTo ?? undefined }
-  } catch (error) {
-    if (error instanceof FieldError) return { error: error.message }
-    console.error("Enregistrement impossible :", error)
-    return { error: "L'enregistrement a échoué. Réessayez." }
-  }
-}
-
-function check(error: PostgrestError | null, messages: Record<string, string> = {}) {
-  if (!error) return
-  if (error.code === "SY001") throw new FieldError(error.message)
-  if (messages[error.code]) throw new FieldError(messages[error.code])
-  throw new Error(error.message)
-}
-
-const GONE = "Cet élément n'existe plus. Revenez à la liste."
+import { check, GONE, run } from "@/lib/admin/run"
 
 // Produits ------------------------------------------------------------------
 
@@ -195,16 +169,12 @@ export async function savePopup(id: string | null, form: FormData): Promise<Form
     const endsAt = date(form, "ends_at", "Fin")
     checkPeriod(startsAt, endsAt)
 
-    const link = text(form, "button_url", "Lien du bouton", 300)
-    const buttonUrl = /^\/(?!\/)/.test(link) ? link : safeUrl(link)
-    if (link && !buttonUrl) throw new FieldError("Le lien doit commencer par / ou https://")
-
     const row = {
       title: text(form, "title", "Titre", 80, true),
       message: text(form, "message", "Message", 400),
       image: images(form, "images", 1)[0] ?? "",
       button_label: text(form, "button_label", "Texte du bouton", 40),
-      button_url: buttonUrl,
+      button_url: link(form, "button_url", "Lien du bouton"),
       promo_code: text(form, "promo_code", "Code promo", 30) || null,
       starts_at: startsAt,
       ends_at: endsAt,

@@ -1,4 +1,5 @@
 import "server-only"
+import { safeUrl } from "@/lib/settings"
 
 /** Erreur de saisie, affichée telle quelle dans le formulaire. */
 export class FieldError extends Error {}
@@ -62,3 +63,11 @@ export const slugify = (value: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 50)
+
+/** Lien vers une page du site (/shop) ou vers un autre site (https://...). */
+export function link(form: FormData, name: string, label: string): string {
+  const value = text(form, name, label, 300)
+  const url = /^\/(?![/\\])/.test(value) ? value : safeUrl(value)
+  if (value && !url) throw new FieldError("Le lien doit commencer par / ou https://")
+  return url
+}

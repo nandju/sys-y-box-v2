@@ -7,14 +7,11 @@ export const BUCKET = "photos"
 export async function removeUnusedPhotos(supabase: SupabaseClient, urls: string[]) {
   const marker = `/storage/v1/object/public/${BUCKET}/`
   for (const url of urls.filter((u) => u.includes(marker))) {
-    const count = { count: "exact", head: true } as const
-    const uses = await Promise.all([
-      supabase.from("products").select("id", count).contains("images", [url]),
-      supabase.from("popups").select("id", count).eq("image", url),
-      supabase.from("orders").select("id", count).contains("items", JSON.stringify([{ image: url }])),
-    ])
-    if (uses.some((use) => use.error || use.count)) continue
-    const { error } = await supabase.storage.from(BUCKET).remove([url.split(marker)[1]])
-    if (error) console.error("Photo non supprimée :", error.message)
+    const name = url.split(marker)[1]
+    const { data: isUsed, error } = await supabase.rpc("photo_is_used", { p_name: name })
+    // Dans le doute, on garde la photo.
+    if (error || isUsed !== false) continue
+    const removal = await supabase.storage.from(BUCKET).remove([name])
+    if (removal.error) console.error("Photo non supprimée :", removal.error.message)
   }
 }

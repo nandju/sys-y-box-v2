@@ -1,14 +1,18 @@
-/** Réglages du site, modifiables dans la table Supabase "site_settings". */
+import { defaultContent, type SiteContent } from "@/lib/content"
+
+/** Réglages du site, modifiables dans le tableau de bord. */
 export interface SiteSettings {
   whatsappNumber: string
   instagramUrl: string
   facebookUrl: string
+  content: SiteContent
 }
 
 export const defaultSettings: SiteSettings = {
   whatsappNumber: "",
   instagramUrl: "",
   facebookUrl: "",
+  content: defaultContent,
 }
 
 /** Accepte "07 08 09 10 11", "+225 0708091011" ou "00225...". Renvoie "" si le numéro est inutilisable. */

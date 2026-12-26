@@ -18,21 +18,41 @@
 
 /* ---------- Étape 1 : avatar + bulle ---------- */
 .bubbleContainer {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  position: relative;
 }
 
 .speechBubble {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 240px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
   background: #fff;
   border: 1px solid var(--sob-tan-300);
   border-radius: 18px;
   padding: 14px 18px;
-  max-width: 240px;
   box-shadow: 0 8px 24px rgba(59, 32, 19, 0.12);
   font-size: 14px;
   color: var(--sob-brown-900);
+}
+
+/* Relie le message au bouton, pour qu'il ne disparaisse pas quand la souris passe de l'un à l'autre. */
+.speechBubble::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 10px;
+}
+
+.bubbleContainer:hover .speechBubble,
+.bubbleContainer:has(.trigger:focus-visible) .speechBubble {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
 }
 
 .speechBubble p {
@@ -45,10 +65,14 @@
   font-weight: 400;
 }
 
-.avatarRow {
+.trigger {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
 }
 
 .avatarCircle {
@@ -86,7 +110,7 @@
   transition: background 0.2s ease;
 }
 
-.ctaButton:hover {
+.trigger:hover .ctaButton {
   background: var(--sob-brown-700);
 }
 
@@ -355,10 +379,6 @@
 
   .speechBubble {
     display: none;
-  }
-
-  .avatarRow {
-    gap: 0;
   }
 
   .avatarCircle {

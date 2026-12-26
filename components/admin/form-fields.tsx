@@ -16,11 +16,11 @@ export function Field({ label, hint, ...input }: FieldProps) {
   )
 }
 
-export function TextArea({ label, name, defaultValue, rows = 3 }: { label: string; name: string; defaultValue?: string; rows?: number }) {
+export function TextArea({ label, name, defaultValue, rows = 3, maxLength }: { label: string; name: string; defaultValue?: string; rows?: number; maxLength?: number }) {
   return (
     <label className="block text-sm font-medium">
       {label}
-      <textarea name={name} defaultValue={defaultValue} rows={rows} className={inputClass} />
+      <textarea name={name} defaultValue={defaultValue} rows={rows} maxLength={maxLength} className={inputClass} />
     </label>
   )
 }

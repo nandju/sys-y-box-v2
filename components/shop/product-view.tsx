@@ -35,7 +35,7 @@ export function ProductView({ productId, details }: { productId: string; details
 
 function ProductPage({ product, details }: { product: Product; details: ProductDetails }) {
   const { products, categories } = useCatalog()
-  const { whatsappNumber } = useSettings()
+  const { whatsappNumber, content } = useSettings()
   const { addItem } = useCart()
   const [chosenSize, setSize] = useState(product.sizes[0])
   const [chosenQuantity, setQuantity] = useState(1)
@@ -171,9 +171,11 @@ function ProductPage({ product, details }: { product: Product; details: ProductD
               <Truck className="h-5 w-5 shrink-0 text-[#C8982C]" /> {details.delivery}
             </p>
           )}
-          <p className="flex gap-3">
-            <Phone className="h-5 w-5 shrink-0 text-[#C8982C]" /> Nous vous appelons pour confirmer chaque commande.
-          </p>
+          {content.product_note && (
+            <p className="flex gap-3">
+              <Phone className="h-5 w-5 shrink-0 text-[#C8982C]" /> {content.product_note}
+            </p>
+          )}
           {whatsapp && (
             <a
               href={whatsapp}

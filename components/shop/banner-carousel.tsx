@@ -4,21 +4,13 @@ import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-
-export interface Banner {
-  id: string
-  title: string
-  text: string
-  image: string
-  href: string
-  button: string
-}
+import type { HomeBanner } from "@/lib/content"
 
 const SLIDE_DURATION = 6000
 const arrowClass =
   "absolute top-1/2 hidden -translate-y-1/2 rounded-full bg-white/85 p-2 text-[#2B160C] hover:bg-white sm:block"
 
-export function BannerCarousel({ banners }: { banners: Banner[] }) {
+export function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
   const trackRef = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
   const [isPaused, setIsPaused] = useState(false)

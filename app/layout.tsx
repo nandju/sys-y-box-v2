@@ -2,6 +2,7 @@ import React from "react"
 import type { Metadata, Viewport } from 'next'
 import { DM_Sans, DM_Serif_Display, Poppins } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
+import { siteUrl } from '@/lib/site-url'
 import './globals.css'
 
 const dmSerifDisplay = DM_Serif_Display({
@@ -23,6 +24,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: 'Sys’y Box Events — Vos événements, notre passion',
   description: 'Découvrez Sys’y Box Events, votre partenaire pour créer des événements inoubliables.',
   keywords: ['événements', 'célébration', 'organisation', 'cadeaux', 'Sys’y Box Events'],

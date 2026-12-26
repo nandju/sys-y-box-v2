@@ -3,9 +3,11 @@ import type { ReactNode } from "react"
 import { LogOut } from "lucide-react"
 import { logout } from "@/app/admin/actions"
 import { AdminNav } from "@/components/admin/admin-nav"
+import { StorageAlert } from "@/components/admin/storage"
 import { NewsWatcher } from "@/components/admin/news-watcher"
 import { requireAdmin } from "@/lib/admin/auth"
 import { getStats } from "@/lib/admin/data"
+import { getUsage } from "@/lib/admin/usage"
 
 export const metadata: Metadata = {
   title: "Tableau de bord — Sys’y Box Events",
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const email = await requireAdmin()
-  const stats = await getStats()
+  const [stats, usage] = await Promise.all([getStats(), getUsage()])
 
   return (
     <div className="min-h-screen bg-[#F6F2EC] text-[#2B160C]">
@@ -37,7 +39,10 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         </div>
         <AdminNav newOrders={stats.new_orders} newRequests={stats.new_requests} />
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        <StorageAlert gauges={usage?.gauges ?? []} />
+        {children}
+      </main>
     </div>
   )
 }

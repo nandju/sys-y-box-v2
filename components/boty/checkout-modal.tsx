@@ -27,7 +27,7 @@ interface Confirmation {
 
 export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { items, subtotal, clearCart, setIsOpen } = useCart()
-  const { whatsappNumber } = useSettings()
+  const { whatsappNumber, content } = useSettings()
   const [form, setForm] = useState(emptyForm)
   const [requestId, setRequestId] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -145,7 +145,7 @@ export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
             <CheckCircle2 className="w-14 h-14 text-[#C8982C]" />
             <DialogTitle className="font-serif text-2xl text-[#572D15]">Commande enregistrée !</DialogTitle>
             <DialogDescription>
-              Merci pour votre confiance. Nous vous appellerons pour confirmer la livraison.
+              {content.order_success}
             </DialogDescription>
           </DialogHeader>
           <div className="bg-[#FCF8EF] rounded-lg p-4 text-[#572D15]">
@@ -175,7 +175,7 @@ export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl text-[#572D15]">Finaliser votre commande</DialogTitle>
           <DialogDescription>
-            Laissez vos coordonnées, nous vous contacterons pour la livraison.
+            {content.checkout_text}
           </DialogDescription>
         </DialogHeader>
 

@@ -1,28 +1,29 @@
 "use client"
 
-import Image from "next/image"
-import Link from "next/link"
-import { ChevronRight, Gift, MessageCircle, Phone, Sparkles } from "lucide-react"
+import { Gift, MessageCircle, Phone, Sparkles } from "lucide-react"
 import { useCatalog } from "@/components/catalog-provider"
 import { useSettings } from "@/components/settings-provider"
-import { BannerCarousel, type Banner } from "@/components/shop/banner-carousel"
+import { BannerCarousel } from "@/components/shop/banner-carousel"
+import { CategoryTiles } from "@/components/shop/category-tiles"
 import { FlashDeals } from "@/components/shop/flash-deals"
 import { ProductRow } from "@/components/shop/product-row"
+import { Reviews } from "@/components/shop/reviews"
 import { discountPercent, type Product } from "@/lib/catalog"
+import type { HomeBanner, Review } from "@/lib/content"
 import { categoryUrl, PROMOS_URL } from "@/lib/search"
 import { whatsappLink } from "@/lib/settings"
 
 const PRODUCTS_PER_ROW = 12
 
-const steps = [
-  { icon: Gift, title: "Choisissez", text: "Ajoutez vos box au panier, sans créer de compte" },
-  { icon: Phone, title: "On vous rappelle", text: "Nous confirmons la commande et la livraison" },
-  { icon: Sparkles, title: "Offrez", text: "Un cadeau personnalisé, prêt à émouvoir" },
-]
+interface Props {
+  /** Bannières du tableau de bord. S'il n'y en a pas, elles sont créées à partir du catalogue. */
+  customBanners: HomeBanner[]
+  reviews: Review[]
+}
 
-export function HomeView() {
+export function HomeView({ customBanners, reviews }: Props) {
   const { products, categories } = useCatalog()
-  const { whatsappNumber } = useSettings()
+  const { whatsappNumber, content } = useSettings()
   const whatsapp = whatsappLink(whatsappNumber, "Bonjour, je souhaite des informations sur vos box.")
 
   const byCategory = new Map<string, Product[]>()
@@ -33,7 +34,13 @@ export function HomeView() {
   const promos = products.filter((product) => product.oldPrice)
   const bestPromo = Math.max(0, ...promos.map(discountPercent))
 
-  const banners: Banner[] = [
+  const steps = [
+    { icon: Gift, title: content.step1_title, text: content.step1_text },
+    { icon: Phone, title: content.step2_title, text: content.step2_text },
+    { icon: Sparkles, title: content.step3_title, text: content.step3_text },
+  ]
+
+  const automaticBanners: HomeBanner[] = [
     {
       id: "accueil",
       title: "Box cadeaux personnalisées",
@@ -71,40 +78,10 @@ export function HomeView() {
     <div className="mx-auto max-w-7xl space-y-3 px-2 py-3 sm:space-y-4 sm:px-4 sm:py-4">
       <h1 className="sr-only">Sys’y Box Events, box cadeaux personnalisées</h1>
 
-      <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label="Rayons" className="hidden overflow-y-auto rounded bg-white py-2 lg:block lg:h-[23rem]">
-          {[{ id: "", name: "Tous les produits" }, ...categories].map(({ id, name }) => (
-            <Link
-              key={id}
-              href={id ? categoryUrl(id) : "/shop"}
-              className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-[#F5F1EA]"
-            >
-              {name}
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#6B5648]" />
-            </Link>
-          ))}
-        </nav>
-        <BannerCarousel banners={banners} />
-      </div>
+      <BannerCarousel banners={customBanners.length > 0 ? customBanners : automaticBanners} />
 
       {categories.length > 1 && (
-        <ul className="flex gap-3 overflow-x-auto rounded bg-white p-3 sm:gap-6 sm:p-4 lg:justify-center">
-          {categories.map((category) => (
-            <li key={category.id} className="w-24 shrink-0 sm:w-32">
-              <Link href={categoryUrl(category.id)} className="group block text-center">
-                <span className="relative block aspect-square overflow-hidden rounded bg-[#F5F1EA]">
-                  <Image
-                    src={byCategory.get(category.id)![0].image}
-                    alt=""
-                    fill
-                    className="object-cover transition-transform group-hover:scale-105"
-                  />
-                </span>
-                <span className="mt-2 block text-xs font-medium sm:text-sm">{category.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <CategoryTiles categories={categories} imageOf={(id) => byCategory.get(id)![0].image} />
       )}
 
       <FlashDeals />
@@ -123,8 +100,8 @@ export function HomeView() {
       )}
 
       <ul className="grid gap-4 rounded bg-white p-5 sm:grid-cols-3">
-        {steps.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex items-center gap-4">
+        {steps.map(({ icon: Icon, title, text }, index) => (
+          <li key={index} className="flex items-center gap-4">
             <Icon className="h-9 w-9 shrink-0 text-[#C8982C]" strokeWidth={1.5} />
             <div>
               <p className="font-semibold">{title}</p>
@@ -133,6 +110,8 @@ export function HomeView() {
           </li>
         ))}
       </ul>
+
+      <Reviews reviews={reviews} />
 
       <section className="grid overflow-hidden rounded bg-white md:grid-cols-2">
         <video
@@ -147,11 +126,8 @@ export function HomeView() {
           <source src="/movie/247338.mp4" type="video/mp4" />
         </video>
         <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-10">
-          <h2 className="text-2xl font-bold">L’art de créer des souvenirs</h2>
-          <p className="text-[#4A3223]">
-            Chaque événement mérite d’être unique. Nous composons chaque box avec soin, pour les particuliers comme pour
-            les entreprises.
-          </p>
+          <h2 className="text-2xl font-bold">{content.story_title}</h2>
+          <p className="whitespace-pre-line text-[#4A3223]">{content.story_text}</p>
           {whatsapp && (
             <a
               href={whatsapp}
@@ -159,7 +135,7 @@ export function HomeView() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded bg-[#572D15] px-5 py-3 text-sm font-semibold text-white hover:bg-[#2B160C]"
             >
-              <MessageCircle className="h-5 w-5" /> Parler de votre événement
+              <MessageCircle className="h-5 w-5" /> {content.story_button}
             </a>
           )}
         </div>

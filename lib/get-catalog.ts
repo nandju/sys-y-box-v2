@@ -98,7 +98,7 @@ export async function getCatalog(): Promise<Catalog> {
 export const getProductDetails = cache(async (id: string) => {
   const { data, error } = await requireClient()
     .from("products")
-    .select("name, description, details, how_to_use, ingredients, delivery")
+    .select("name, description, images, details, how_to_use, ingredients, delivery")
     .eq("id", id)
     .eq("active", true)
     .maybeSingle()
@@ -111,5 +111,5 @@ export const getProductDetails = cache(async (id: string) => {
     ingredients: data.ingredients,
     delivery: data.delivery,
   }
-  return { name: data.name as string, description: data.description as string, details }
+  return { name: data.name as string, description: data.description as string, image: data.images[0] as string | undefined, details }
 })
