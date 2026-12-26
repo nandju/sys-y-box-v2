@@ -2,6 +2,8 @@ import type { ReactNode } from "react"
 import { CartProvider } from "@/components/boty/cart-context"
 import { CatalogProvider } from "@/components/catalog-provider"
 import { SettingsProvider } from "@/components/settings-provider"
+import { SiteFooter } from "@/components/shop/site-footer"
+import { SiteHeader } from "@/components/shop/site-header"
 import { getCatalog } from "@/lib/get-catalog"
 import { getSettings } from "@/lib/get-settings"
 
@@ -15,7 +17,13 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   return (
     <SettingsProvider settings={settings}>
       <CatalogProvider catalog={catalog}>
-        <CartProvider>{children}</CartProvider>
+        <CartProvider>
+          <div className="min-h-screen bg-[#F5F1EA] text-[#2B160C]">
+            <SiteHeader />
+            {children}
+            <SiteFooter />
+          </div>
+        </CartProvider>
       </CatalogProvider>
     </SettingsProvider>
   )

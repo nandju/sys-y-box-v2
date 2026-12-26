@@ -4,27 +4,22 @@ import { cn, formatPrice } from "@/lib/utils"
 export function ProductPrice({ product, className }: { product: Product; className?: string }) {
   return (
     <div className={cn("flex flex-wrap items-baseline gap-x-2", className)}>
-      <span className={cn("font-medium", product.flashEndsAt ? "text-[#AA2D25]" : "text-[#572D15]")}>
-        {formatPrice(product.currentPrice)}
-      </span>
+      <span className="whitespace-nowrap font-bold">{formatPrice(product.currentPrice)}</span>
       {product.oldPrice && (
-        <span className="text-[0.8em] text-[#2B160C]/70 line-through">{formatPrice(product.oldPrice)}</span>
+        <span className="whitespace-nowrap text-[0.8em] text-[#6B5648] line-through">
+          {formatPrice(product.oldPrice)}
+        </span>
       )}
     </div>
   )
 }
 
-/** Étiquette sur la photo : épuisé, vente éclair, ou texte choisi dans le tableau de bord. */
-export function ProductBadge({ product, className }: { product: Product; className?: string }) {
-  const [text, color] = product.soldOut
-    ? ["Épuisé", "bg-[#5F544C] text-white"]
-    : product.flashEndsAt
-      ? [`-${discountPercent(product)} %`, "bg-[#AA2D25] text-[#FCF8EF]"]
-      : product.badge === "Promo"
-        ? [product.badge, "bg-[#AA2D25] text-[#FCF8EF]"]
-        : product.badge === "Nouveau"
-          ? [product.badge, "bg-[#EABC3D] text-[#572D15]"]
-          : [product.badge, "bg-[#C8982C] text-[#2B160C]"]
-  if (!text) return null
-  return <span className={cn("absolute rounded-full tracking-wide", color, className)}>{text}</span>
+export function DiscountBadge({ product, className }: { product: Product; className?: string }) {
+  const percent = discountPercent(product)
+  if (percent <= 0) return null
+  return (
+    <span className={cn("rounded-sm bg-[#FBE9C0] px-1.5 py-0.5 text-xs font-semibold text-[#8A1F18]", className)}>
+      -{percent} %
+    </span>
+  )
 }

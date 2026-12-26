@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { ProductView } from "@/components/boty/product-view"
+import { ProductView } from "@/components/shop/product-view"
 import { getProductDetails } from "@/lib/get-catalog"
 
 interface Props {

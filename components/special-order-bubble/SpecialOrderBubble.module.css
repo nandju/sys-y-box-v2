@@ -12,7 +12,7 @@
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 1000;
+  z-index: 45; /* au-dessus de l'en-tête, sous le panier et les menus */
   font-family: inherit;
 }
 
@@ -344,4 +344,29 @@
   text-align: center;
   color: #572d15;
   text-decoration: underline;
+}
+
+/* Sur téléphone, seul le bouton reste, pour ne pas cacher les produits. */
+@media (max-width: 1023px) {
+  .wrapper {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .speechBubble {
+    display: none;
+  }
+
+  .avatarRow {
+    gap: 0;
+  }
+
+  .avatarCircle {
+    display: none;
+  }
+
+  .ctaButton {
+    padding: 12px 16px;
+    box-shadow: 0 4px 14px rgba(59, 32, 19, 0.35);
+  }
 }

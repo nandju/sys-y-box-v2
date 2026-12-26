@@ -25,7 +25,6 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: 'Sys’y Box Events — Vos événements, notre passion',
   description: 'Découvrez Sys’y Box Events, votre partenaire pour créer des événements inoubliables.',
-  generator: 'v0.app',
   keywords: ['événements', 'célébration', 'organisation', 'cadeaux', 'Sys’y Box Events'],
   icons: {
     icon: '/images/sysy-box-logo.jpeg',

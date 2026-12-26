@@ -33,7 +33,8 @@ export function CatalogProvider({ catalog, children }: { catalog: Catalog; child
     const byId = new Map(products.map((product) => [product.id, product]))
     return {
       products,
-      categories: catalog.categories,
+      // Une catégorie vide n'est pas proposée aux clients.
+      categories: catalog.categories.filter((c) => products.some((p) => p.categoryId === c.id)),
       popups: catalog.popups.filter((popup) => isVisibleAt(popup, now)),
       getProduct: (id: string) => byId.get(id),
     }
