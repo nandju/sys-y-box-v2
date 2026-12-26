@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import { CheckCircle2, MessageCircle } from "lucide-react"
 import { useCart } from "./cart-context"
 import { useSettings } from "@/components/settings-provider"
@@ -14,6 +15,11 @@ import { Textarea } from "@/components/ui/textarea"
 
 const emptyForm = { name: "", phone: "", address: "", notes: "", website: "" }
 
+interface AppliedCode {
+  code: string
+  discount: number
+}
+
 interface Confirmation {
   orderNumber: string
   total: number
@@ -26,12 +32,49 @@ export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const [requestId, setRequestId] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState("")
+  const router = useRouter()
+  const [codeInput, setCodeInput] = useState("")
+  const [codeError, setCodeError] = useState("")
+  const [applied, setApplied] = useState<AppliedCode | null>(null)
+  const [isChecking, setIsChecking] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+
+  const cartSignature = items.map((item) => `${item.key}x${item.quantity}`).join(",")
 
   // Un identifiant par panier : cliquer deux fois ne crée pas deux commandes.
   useEffect(() => {
     if (isOpen) setRequestId(createUuid())
-  }, [isOpen, items])
+  }, [isOpen, cartSignature])
+
+  // La réduction dépend du panier et des prix : on la redemande s'ils changent.
+  useEffect(() => setApplied(null), [cartSignature, subtotal])
+
+  const lines = items.map(({ id, size, quantity }) => ({ id, size, quantity }))
+  const total = subtotal - (applied?.discount ?? 0)
+
+  const applyCode = async () => {
+    if (!codeInput.trim() || isChecking) return
+    setIsChecking(true)
+    setCodeError("")
+    try {
+      const response = await fetch("/api/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: lines, promoCode: codeInput }),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || typeof result?.discount !== "number") {
+        setCodeError(result?.error ?? "Vérification impossible. Réessayez.")
+        return
+      }
+      setApplied({ code: result.promoCode, discount: result.discount })
+      setCodeInput("")
+    } catch {
+      setCodeError("Connexion impossible. Vérifiez votre réseau puis réessayez.")
+    } finally {
+      setIsChecking(false)
+    }
+  }
 
   const setField = (field: keyof typeof emptyForm) => (e: { target: { value: string } }) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }))
@@ -59,19 +102,28 @@ export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
         body: JSON.stringify({
           ...form,
           requestId,
-          items: items.map(({ id, size, quantity }) => ({ id, size, quantity })),
+          items: lines,
+          promoCode: applied?.code ?? "",
+          expectedTotal: total,
         }),
       })
       const result = await response.json().catch(() => null)
 
       if (!response.ok || !result?.orderNumber) {
         setError(result?.error ?? "Une erreur est survenue. Veuillez réessayer.")
+        // Prix, stock ou code modifiés entre-temps : on recharge le catalogue.
+        if (response.status === 409) {
+          setApplied(null)
+          router.refresh()
+        }
         return
       }
 
       setConfirmation(result)
       setForm(emptyForm)
+      setApplied(null)
       clearCart()
+      router.refresh()
     } catch {
       setError("Connexion impossible. Vérifiez votre réseau puis réessayez.")
     } finally {
@@ -133,16 +185,59 @@ export function CheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
             {items.map((item) => (
               <div key={item.key} className="flex justify-between gap-4 text-sm">
                 <span>
-                  {item.name}, {item.size} (x{item.quantity})
+                  {item.product.name}, {item.size} (x{item.quantity})
                 </span>
-                <span className="whitespace-nowrap">{formatPrice(item.price * item.quantity)}</span>
+                <span className="whitespace-nowrap">{formatPrice(item.product.currentPrice * item.quantity)}</span>
               </div>
             ))}
+            {applied && (
+              <div className="flex justify-between gap-4 text-sm text-[#AA2D25]">
+                <span>
+                  Code {applied.code}{" "}
+                  <button type="button" onClick={() => setApplied(null)} className="underline">
+                    retirer
+                  </button>
+                </span>
+                <span className="whitespace-nowrap">- {formatPrice(applied.discount)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-medium text-[#572D15] pt-2 border-t border-[#C8982C]">
               <span>Total</span>
-              <span>{formatPrice(subtotal)}</span>
+              <span>{formatPrice(total)}</span>
             </div>
           </div>
+
+          {!applied && (
+            <div>
+              <Label htmlFor="promo" className="text-[#572D15]">Code promo</Label>
+              <div className="mt-1 flex gap-2">
+                <Input
+                  id="promo"
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      void applyCode()
+                    }
+                  }}
+                  maxLength={30}
+                  autoComplete="off"
+                  placeholder="Facultatif"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={applyCode}
+                  disabled={isChecking || !codeInput.trim()}
+                  className="border-[#C8982C] text-[#572D15]"
+                >
+                  {isChecking ? "…" : "Appliquer"}
+                </Button>
+              </div>
+              {codeError && <p role="alert" className="mt-1 text-sm text-[#AA2D25]">{codeError}</p>}
+            </div>
+          )}
 
           <div className="space-y-3">
             <div>

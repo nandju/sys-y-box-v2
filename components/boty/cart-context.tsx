@@ -1,21 +1,23 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { getProductById, type Product } from "@/lib/products"
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCatalog } from "@/components/catalog-provider"
+import type { Product } from "@/lib/catalog"
 
 const STORAGE_KEY = "sysybox-cart"
 export const MAX_QUANTITY = 99
 
-export interface CartItem {
+/** Seuls le produit, la taille et la quantité sont mémorisés : le prix vient toujours du catalogue. */
+interface CartLine {
+  id: string
+  size: string
+  quantity: number
+}
+
+export interface CartItem extends CartLine {
   /** Un même produit en deux tailles fait deux lignes. */
   key: string
-  id: string
-  name: string
-  description: string
-  size: string
-  price: number
-  quantity: number
-  image: string
+  product: Product
 }
 
 interface CartContextType {
@@ -32,47 +34,37 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
+const keyOf = (line: Pick<CartLine, "id" | "size">) => `${line.id}|${line.size}`
+
 const clampQuantity = (quantity: number) => Math.min(MAX_QUANTITY, Math.max(1, Math.floor(quantity) || 1))
 
-function toCartItem(product: Product, size: string | undefined, quantity: number): CartItem {
-  const validSize = size && product.sizes.includes(size) ? size : product.sizes[0]
-  return {
-    key: `${product.id}|${validSize}`,
-    id: product.id,
-    name: product.name,
-    description: product.tagline,
-    size: validSize,
-    price: product.price,
-    quantity: clampQuantity(quantity),
-    image: product.image,
-  }
-}
+/** Quantité maximum qu'un client peut choisir pour un produit. */
+export const maxQuantity = (product: Product) => Math.max(1, Math.min(MAX_QUANTITY, product.stock ?? MAX_QUANTITY))
 
-/** Relit le panier sauvegardé avec les prix actuels et sans les produits retirés. */
-function loadCart(): CartItem[] {
+function loadCart(): CartLine[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")
     if (!Array.isArray(saved)) return []
-    const items = new Map<string, CartItem>()
+    const lines = new Map<string, CartLine>()
     for (const entry of saved) {
-      const product = getProductById(String(entry?.id))
-      if (!product) continue
-      const item = toCartItem(product, entry.size, Number(entry.quantity))
-      items.set(item.key, item)
+      if (typeof entry?.id !== "string" || typeof entry.size !== "string") continue
+      const line = { id: entry.id, size: entry.size, quantity: clampQuantity(Number(entry.quantity)) }
+      lines.set(keyOf(line), line)
     }
-    return [...items.values()]
+    return [...lines.values()]
   } catch {
     return []
   }
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([])
+  const { getProduct } = useCatalog()
+  const [lines, setLines] = useState<CartLine[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
 
   useEffect(() => {
-    setItems(loadCart())
+    setLines(loadCart())
     setIsLoaded(true)
   }, [])
 
@@ -80,39 +72,50 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLoaded) return
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines))
     } catch {
       // Navigation privée : le panier reste valable jusqu'à la fermeture de la page.
     }
-  }, [items, isLoaded])
+  }, [lines, isLoaded])
 
-  const addItem = (product: Product, size?: string, quantity = 1) => {
-    const newItem = toCartItem(product, size, quantity)
-    setItems((current) =>
-      current.some((item) => item.key === newItem.key)
-        ? current.map((item) =>
-            item.key === newItem.key
-              ? { ...item, quantity: clampQuantity(item.quantity + newItem.quantity) }
-              : item,
+  // Un produit retiré, épuisé ou dont la taille n'existe plus disparaît du panier.
+  const items = useMemo(
+    () =>
+      lines.flatMap((line): CartItem[] => {
+        const product = getProduct(line.id)
+        if (!product || product.soldOut || !product.sizes.includes(line.size)) return []
+        const quantity = Math.min(line.quantity, maxQuantity(product))
+        return [{ ...line, quantity, key: keyOf(line), product }]
+      }),
+    [lines, getProduct],
+  )
+
+  const addItem = (product: Product, size = product.sizes[0], quantity = 1) => {
+    if (product.soldOut) return
+    const line = { id: product.id, size, quantity: clampQuantity(quantity) }
+    setLines((current) =>
+      current.some((l) => keyOf(l) === keyOf(line))
+        ? current.map((l) =>
+            keyOf(l) === keyOf(line)
+              ? { ...l, quantity: Math.min(clampQuantity(l.quantity + line.quantity), maxQuantity(product)) }
+              : l,
           )
-        : [...current, newItem],
+        : [...current, line],
     )
     setIsOpen(true)
   }
 
-  const removeItem = (key: string) => setItems((current) => current.filter((item) => item.key !== key))
+  const removeItem = (key: string) => setLines((current) => current.filter((l) => keyOf(l) !== key))
 
   const updateQuantity = (key: string, quantity: number) => {
     if (quantity < 1) return removeItem(key)
-    setItems((current) =>
-      current.map((item) => (item.key === key ? { ...item, quantity: clampQuantity(quantity) } : item)),
-    )
+    setLines((current) => current.map((l) => (keyOf(l) === key ? { ...l, quantity: clampQuantity(quantity) } : l)))
   }
 
-  const clearCart = () => setItems([])
+  const clearCart = () => setLines([])
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const subtotal = items.reduce((sum, item) => sum + item.product.currentPrice * item.quantity, 0)
 
   return (
     <CartContext.Provider

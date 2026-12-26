@@ -11,7 +11,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
-import { useCart } from "./cart-context"
+import { maxQuantity, useCart } from "./cart-context"
 import { CheckoutModal } from "./checkout-modal"
 import { formatPrice } from "@/lib/utils"
 import { useState } from "react"
@@ -50,8 +50,8 @@ export function CartDrawer() {
                   {/* Product Image */}
                   <div className="relative w-24 h-24 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
                     <Image
-                      src={item.image || "/placeholder.svg"}
-                      alt={item.name}
+                      src={item.product.image}
+                      alt={item.product.name}
                       fill
                       className="object-cover"
                     />
@@ -59,7 +59,7 @@ export function CartDrawer() {
 
                   {/* Product Details */}
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-serif text-base text-foreground mb-1 font-semibold">{item.name}</h3>
+                    <h3 className="font-serif text-base text-foreground mb-1 font-semibold">{item.product.name}</h3>
                     <p className="text-muted-foreground mb-3 text-sm">{item.size}</p>
                     
                     {/* Quantity Controls */}
@@ -77,7 +77,8 @@ export function CartDrawer() {
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.key, item.quantity + 1)}
-                          className="p-1.5 hover:bg-muted boty-transition rounded-r-full"
+                          disabled={item.quantity >= maxQuantity(item.product)}
+                          className="p-1.5 hover:bg-muted boty-transition rounded-r-full disabled:opacity-30"
                           aria-label="Augmenter la quantité"
                         >
                           <Plus className="w-3 h-3" />
@@ -97,7 +98,7 @@ export function CartDrawer() {
 
                   {/* Price */}
                   <div className="text-right">
-                    <p className="font-medium text-foreground">{formatPrice(item.price * item.quantity)}</p>
+                    <p className="font-medium text-foreground">{formatPrice(item.product.currentPrice * item.quantity)}</p>
                   </div>
                 </div>
               ))}

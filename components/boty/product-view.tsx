@@ -3,13 +3,14 @@
 import { useState, useEffect } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { useParams } from "next/navigation"
 import { ChevronLeft, Minus, Plus, ChevronDown, Heart, Award, ShoppingBag, Check } from "lucide-react"
 import { Header } from "@/components/boty/header"
 import { Footer } from "@/components/boty/footer"
-import { MAX_QUANTITY, useCart } from "@/components/boty/cart-context"
-import { getProductById } from "@/lib/products"
-import { formatPrice } from "@/lib/utils"
+import { maxQuantity, useCart } from "@/components/boty/cart-context"
+import { ProductBadge, ProductPrice } from "@/components/boty/product-price"
+import { useCatalog } from "@/components/catalog-provider"
+import { Countdown } from "@/components/countdown"
+import { PLACEHOLDER_IMAGE, type ProductDetails } from "@/lib/catalog"
 
 const benefits = [
   { icon: Heart, label: "100% Personnalisé" },
@@ -20,14 +21,13 @@ const benefits = [
 
 type AccordionSection = "details" | "howToUse" | "ingredients" | "delivery"
 
-export default function ProductPage() {
-  const params = useParams()
-  const productId = params.id as string
-  const product = getProductById(productId)
+export function ProductView({ productId, details }: { productId: string; details: ProductDetails }) {
+  const product = useCatalog().getProduct(productId)
   const { addItem } = useCart()
 
   const [selectedSize, setSelectedSize] = useState(product?.sizes[0] || "Standard")
-  const [quantity, setQuantity] = useState(1)
+  const [chosenQuantity, setQuantity] = useState(1)
+  const [selectedImage, setSelectedImage] = useState(0)
   const [openAccordion, setOpenAccordion] = useState<AccordionSection | null>("details")
   const [isAdded, setIsAdded] = useState(false)
 
@@ -42,7 +42,7 @@ export default function ProductPage() {
   const handleAddToCart = () => {
     if (!product) return
     
-    addItem(product, selectedSize, quantity)
+    addItem(product, selectedSize, Math.min(chosenQuantity, maxQuantity(product)))
     setIsAdded(true)
     setTimeout(() => setIsAdded(false), 2000)
   }
@@ -68,12 +68,16 @@ export default function ProductPage() {
     )
   }
 
-  const accordionItems: { key: AccordionSection; title: string; content: string }[] = [
-    { key: "details", title: "Détails", content: product.details || "Détails du produit à venir." },
-    { key: "howToUse", title: "Utilisation", content: product.howToUse || "Instructions d'utilisation à venir." },
-    { key: "ingredients", title: "Composition", content: product.ingredients || "Composition à venir." },
-    { key: "delivery", title: "Livraison", content: product.delivery || "Livraison gratuite partout en Côte d'Ivoire." }
-  ]
+  const images = product.images.length > 0 ? product.images : [PLACEHOLDER_IMAGE]
+  const max = maxQuantity(product)
+  const quantity = Math.min(chosenQuantity, max)
+
+  const accordionItems = [
+    { key: "details", title: "Détails", content: details.details },
+    { key: "howToUse", title: "Utilisation", content: details.howToUse },
+    { key: "ingredients", title: "Composition", content: details.ingredients },
+    { key: "delivery", title: "Livraison", content: details.delivery }
+  ].filter((item): item is { key: AccordionSection; title: string; content: string } => Boolean(item.content))
 
   return (
     <main className="min-h-screen">
@@ -92,26 +96,33 @@ export default function ProductPage() {
 
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-20">
             {/* Product Image */}
+            <div>
             <div className="relative aspect-square rounded-3xl overflow-hidden bg-card boty-shadow">
               <Image
-                src={product.image || "/placeholder.svg"}
+                src={images[selectedImage] ?? images[0]}
                 alt={product.name}
                 fill
                 className="object-cover"
                 priority
               />
-              {product.badge && (
-                <span
-                  className={`absolute top-4 left-4 px-3 py-1 rounded-full text-xs tracking-wide ${
-                    product.badge === "Promo"
-                      ? "bg-[#AA2D25] text-[#FCF8EF]"
-                      : product.badge === "Nouveau"
-                      ? "bg-[#EABC3D] text-[#572D15]"
-                      : "bg-[#C8982C] text-[#FCF8EF]"
-                  }`}
-                >
-                  {product.badge}
-                </span>
+              <ProductBadge product={product} className="left-4 top-4 px-3 py-1 text-xs" />
+            </div>
+              {images.length > 1 && (
+                <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
+                  {images.map((image, index) => (
+                    <button
+                      key={image}
+                      type="button"
+                      onClick={() => setSelectedImage(index)}
+                      aria-label={`Photo ${index + 1}`}
+                      className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 ${
+                        index === selectedImage ? "border-[#572D15]" : "border-transparent"
+                      }`}
+                    >
+                      <Image src={image} alt="" fill className="object-cover" />
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -125,9 +136,9 @@ export default function ProductPage() {
                 <h1 className="font-serif text-4xl md:text-5xl text-foreground mb-3">
                   {product.name}
                 </h1>
-                <p className="text-lg text-muted-foreground italic mb-4">
-                  {product.tagline}
-                </p>
+                {product.tagline && (
+                  <p className="text-lg text-muted-foreground italic mb-4">{product.tagline}</p>
+                )}
 
                 <p className="text-foreground/80 leading-relaxed">
                   {product.description}
@@ -135,19 +146,22 @@ export default function ProductPage() {
               </div>
 
               {/* Price */}
-              <div className="flex items-center gap-3 mb-8">
-                <span className="text-3xl font-medium text-foreground">{formatPrice(product.price)}</span>
-                {product.originalPrice && (
-                  <span className="text-xl text-muted-foreground line-through">
-                    {formatPrice(product.originalPrice)}
-                  </span>
+              <div className="mb-8 space-y-2">
+                <ProductPrice product={product} className="text-3xl" />
+                {product.flashEndsAt && (
+                  <p className="text-sm font-medium text-[#AA2D25]">
+                    Vente éclair, fin dans <Countdown endsAt={product.flashEndsAt} />
+                  </p>
+                )}
+                {product.stock !== null && product.stock > 0 && product.stock <= 5 && (
+                  <p className="text-sm text-[#572D15]">Plus que {product.stock} en stock</p>
                 )}
               </div>
 
               {/* Size Selector */}
               <div className="mb-6">
                 <label className="text-sm font-medium text-foreground mb-3 block">Taille</label>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                   {product.sizes.map((size) => (
                     <button
                       key={size}
@@ -180,7 +194,7 @@ export default function ProductPage() {
                   <span className="w-8 text-center font-medium text-foreground">{quantity}</span>
                   <button
                     type="button"
-                    onClick={() => setQuantity(Math.min(MAX_QUANTITY, quantity + 1))}
+                    onClick={() => setQuantity(Math.min(max, quantity + 1))}
                     className="w-10 h-10 rounded-full bg-background flex items-center justify-center text-foreground/60 hover:text-foreground boty-transition"
                     aria-label="Augmenter la quantité"
                   >
@@ -194,7 +208,8 @@ export default function ProductPage() {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 px-8 py-4 rounded-full text-sm tracking-wide boty-transition boty-shadow ${
+                  disabled={product.soldOut}
+                  className={`disabled:cursor-not-allowed disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-2 px-8 py-4 rounded-full text-sm tracking-wide boty-transition boty-shadow ${
                     isAdded
                       ? "bg-primary/80 text-primary-foreground"
                       : "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -206,7 +221,7 @@ export default function ProductPage() {
                       Ajouté au panier
                     </>
                   ) : (
-                    "Ajouter au panier"
+                    product.soldOut ? "Produit épuisé" : "Ajouter au panier"
                   )}
                 </button>
               </div>
@@ -245,7 +260,7 @@ export default function ProductPage() {
                         openAccordion === item.key ? "max-h-96 pb-5" : "max-h-0"
                       }`}
                     >
-                      <p className="text-sm text-muted-foreground leading-relaxed">
+                      <p className="whitespace-pre-line text-sm text-muted-foreground leading-relaxed">
                         {item.content}
                       </p>
                     </div>

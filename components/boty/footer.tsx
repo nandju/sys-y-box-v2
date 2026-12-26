@@ -2,20 +2,19 @@
 
 import Link from "next/link"
 import { Instagram, Facebook, MessageCircle } from "lucide-react"
+import { useCatalog } from "@/components/catalog-provider"
 import { useSettings } from "@/components/settings-provider"
 import { whatsappLink } from "@/lib/settings"
 
-const footerLinks = {
-  shop: [
-    { name: "Toutes nos box", href: "/shop" },
-    { name: "Collection Femme", href: "/shop?category=femme" },
-    { name: "Collection Homme", href: "/shop?category=homme" },
-    { name: "Bouquets Argent", href: "/shop?category=bouquets" }
-  ]
-}
-
 export function Footer() {
   const { whatsappNumber, instagramUrl, facebookUrl } = useSettings()
+  const { categories, products } = useCatalog()
+  const shopLinks = [
+    { name: "Toutes nos box", href: "/shop" },
+    ...categories
+      .filter((category) => products.some((product) => product.categoryId === category.id))
+      .map(({ id, name }) => ({ name, href: `/shop?category=${encodeURIComponent(id)}` })),
+  ]
   const whatsapp = whatsappLink(whatsappNumber, "Bonjour, je souhaite des informations sur vos box.")
   // Une icône n'apparaît que si son lien est réglé.
   const socials = [
@@ -64,7 +63,7 @@ export function Footer() {
           <div>
             <h3 className="font-medium text-[#FCF8EF] mb-4">Boutique</h3>
             <ul className="space-y-3">
-              {footerLinks.shop.map((link) => (
+              {shopLinks.map((link) => (
                 <li key={link.name}>
                   <Link
                     href={link.href}

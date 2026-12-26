@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto"
-import { getProductById } from "@/lib/products"
+import { revalidatePath } from "next/cache"
+import { readOrderLines } from "@/lib/order-lines"
 import {
   errorResponse,
   readJson,
@@ -10,47 +11,7 @@ import {
 } from "@/lib/request-validation"
 import { checkSpam } from "@/lib/spam-guard"
 import { getSupabase } from "@/lib/supabase/server"
-
-interface OrderLine {
-  product_id: string
-  name: string
-  size: string
-  price: number
-  quantity: number
-  image: string
-}
-
-const MAX_LINES = 50
-const MAX_QUANTITY = 99
-
-/** Les prix viennent toujours du catalogue, jamais du navigateur du client. */
-function readItems(value: unknown): OrderLine[] {
-  if (!Array.isArray(value) || value.length === 0) throw new RequestError("Votre panier est vide.")
-  if (value.length > MAX_LINES) throw new RequestError("Votre panier contient trop d'articles.")
-
-  return value.map((entry: unknown) => {
-    const line = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>
-    const product = typeof line.id === "string" ? getProductById(line.id) : undefined
-    if (!product) throw new RequestError("Un article de votre panier n'est plus disponible.")
-
-    const size = product.sizes.find((s) => s === line.size)
-    if (!size) throw new RequestError(`${product.name} : la taille choisie n'est pas disponible.`)
-
-    const quantity = line.quantity
-    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
-      throw new RequestError(`${product.name} : quantité invalide.`)
-    }
-
-    return {
-      product_id: product.id,
-      name: product.name,
-      size,
-      price: product.price,
-      quantity,
-      image: product.image,
-    }
-  })
-}
+import { formatPrice } from "@/lib/utils"
 
 /** Exemple : SYS-261226-K7M2Q (sans 0, O, 1 ni I pour éviter les erreurs au téléphone). */
 function generateOrderNumber(): string {
@@ -60,6 +21,14 @@ function generateOrderNumber(): string {
   return `SYS-${date}-${code}`
 }
 
+/** Total affiché au client. La base refuse la commande s'il n'est plus exact. */
+function readTotal(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 2_000_000_000) {
+    throw new RequestError("Total invalide. Rechargez la page.")
+  }
+  return value
+}
+
 export async function POST(request: Request) {
   try {
     const body = await readJson(request)
@@ -67,15 +36,17 @@ export async function POST(request: Request) {
     if (body.website) throw new RequestError("Demande invalide.")
 
     const requestId = readUuid(body.requestId)
+    const phone = readPhone(body.phone)
     const order = {
-      request_id: requestId,
-      customer_name: readText(body.name, "Nom", 120),
-      customer_phone: readPhone(body.phone),
-      customer_address: readText(body.address, "Adresse", 300),
-      notes: readText(body.notes, "Notes", 1000, false),
-      items: readItems(body.items),
+      p_request_id: requestId,
+      p_name: readText(body.name, "Nom", 120),
+      p_phone: phone,
+      p_address: readText(body.address, "Adresse", 300),
+      p_notes: readText(body.notes, "Notes", 1000, false),
+      p_items: readOrderLines(body.items),
+      p_code: readText(body.promoCode, "Code promo", 30, false),
+      p_expected_total: readTotal(body.expectedTotal),
     }
-    const total = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
     const supabase = getSupabase()
     if (!supabase) {
@@ -97,15 +68,23 @@ export async function POST(request: Request) {
     const existing = await findExisting()
     if (existing) return Response.json(existing)
 
-    await checkSpam(supabase, "orders", order.customer_phone)
+    await checkSpam(supabase, "orders", phone)
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const orderNumber = generateOrderNumber()
-      const { error } = await supabase
-        .from("orders")
-        .insert({ ...order, total, order_number: orderNumber })
+      const { data, error } = await supabase.rpc("place_order", { ...order, p_order_number: orderNumber })
 
-      if (!error) return Response.json({ orderNumber, total }, { status: 201 })
+      if (!error) {
+        revalidatePath("/", "layout") // le stock affiché suit les commandes
+        return Response.json({ orderNumber, total: data.total }, { status: 201 })
+      }
+      if (error.code === "SY001") throw new RequestError(error.message, 409)
+      if (error.code === "SY002") {
+        throw new RequestError(
+          `Les prix ont changé : le nouveau total est de ${formatPrice(Number(error.message))}. Vérifiez puis confirmez à nouveau.`,
+          409,
+        )
+      }
       if (error.code !== "23505") throw new Error(`Enregistrement impossible : ${error.message}`)
 
       const duplicate = await findExisting()

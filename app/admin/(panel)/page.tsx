@@ -6,6 +6,7 @@ import { ContactButtons, Pagination, StatusBadge } from "@/components/admin/ui"
 import { requireAdmin } from "@/lib/admin/auth"
 import { formatDate, getOrders, getStats, readPage, type Order } from "@/lib/admin/data"
 import { isOrderStatus, orderStatuses, type OrderStatus } from "@/lib/admin/status"
+import { PLACEHOLDER_IMAGE } from "@/lib/catalog"
 import { formatPrice } from "@/lib/utils"
 
 interface Props {
@@ -117,7 +118,7 @@ function OrderCard({ order }: { order: Order }) {
           <ul className="space-y-3">
             {order.items.map((item) => (
               <li key={`${item.product_id}-${item.size}`} className="flex items-center gap-3">
-                <img src={item.image} alt="" loading="lazy" className="h-14 w-14 rounded-lg object-cover" />
+                <img src={item.image || PLACEHOLDER_IMAGE} alt="" loading="lazy" className="h-14 w-14 rounded-lg object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.name}</p>
                   <p className="text-sm text-[#6B5648]">{item.size} · {item.quantity} × {formatPrice(item.price)}</p>
@@ -134,6 +135,9 @@ function OrderCard({ order }: { order: Order }) {
               <Info label="Commande" value={order.order_number} />
               <Info label="Téléphone" value={order.customer_phone} />
               <Info label="Adresse" value={order.customer_address} />
+              {order.discount > 0 && (
+                <Info label="Réduction" value={`${formatPrice(order.discount)} (code ${order.promo_code})`} />
+              )}
               {order.notes && <Info label="Notes" value={order.notes} />}
             </dl>
             <ContactButtons

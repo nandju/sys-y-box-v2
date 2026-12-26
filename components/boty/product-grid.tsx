@@ -5,11 +5,14 @@ import Image from "next/image"
 import Link from "next/link"
 import { ShoppingBag } from "lucide-react"
 import { useCart } from "./cart-context"
-import { formatPrice } from "@/lib/utils"
-import { products, categories, getProductsByCategory, type Category, type Product } from "@/lib/products"
+import { ProductBadge, ProductPrice } from "./product-price"
+import { useCatalog } from "@/components/catalog-provider"
 
 export function ProductGrid() {
-  const [selectedCategory, setSelectedCategory] = useState<Category>("femme")
+  const { products, categories: allCategories } = useCatalog()
+  const categories = allCategories.filter((c) => products.some((p) => p.categoryId === c.id))
+  const [chosenCategory, setSelectedCategory] = useState("")
+  const selectedCategory = categories.some((c) => c.id === chosenCategory) ? chosenCategory : categories[0]?.id
   const [isVisible, setIsVisible] = useState(false)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [headerVisible, setHeaderVisible] = useState(false)
@@ -17,9 +20,9 @@ export function ProductGrid() {
   const headerRef = useRef<HTMLDivElement>(null)
   const { addItem } = useCart()
 
-  const filteredProducts = getProductsByCategory(selectedCategory)
+  const filteredProducts = products.filter((p) => p.categoryId === selectedCategory).slice(0, 8)
 
-  const handleCategoryChange = (category: Category) => {
+  const handleCategoryChange = (category: string) => {
     if (category !== selectedCategory) {
       setIsTransitioning(true)
       setTimeout(() => {
@@ -30,14 +33,6 @@ export function ProductGrid() {
       }, 300)
     }
   }
-
-  // Preload all product images on mount
-  useEffect(() => {
-    Object.values(products).forEach((product: Product) => {
-      const img = new window.Image()
-      img.src = product.image
-    })
-  }, [])
 
   useEffect(() => {
     const gridObserver = new IntersectionObserver(
@@ -94,27 +89,20 @@ export function ProductGrid() {
 
         {/* Segmented Control */}
         <div className="flex justify-center mb-8 sm:mb-10 lg:mb-12 px-2">
-          <div className="inline-flex bg-[#FCF8EF] rounded-full p-1 gap-1 relative w-full max-w-md sm:w-auto">
-            {/* Animated background slide */}
-            <div
-              className="absolute top-1 bottom-1 bg-[#572D15] rounded-full transition-all duration-300 ease-out shadow-sm"
-              style={{
-                left: selectedCategory === 'femme' ? '4px' : selectedCategory === 'homme' ? 'calc(33.333% + 2px)' : 'calc(66.666%)',
-                width: 'calc(33.333% - 4px)'
-              }}
-            />
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-[#FCF8EF] p-1">
             {categories.map((category) => (
               <button
-                key={category.value}
+                key={category.id}
                 type="button"
-                onClick={() => handleCategoryChange(category.value)}
-                className={`relative z-10 flex-1 sm:flex-none px-2 sm:px-6 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-sm font-medium transition-all duration-300 whitespace-nowrap ${
-                  selectedCategory === category.value
-                    ? "text-[#FCF8EF]"
+                onClick={() => handleCategoryChange(category.id)}
+                aria-pressed={selectedCategory === category.id}
+                className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-medium transition-colors duration-300 sm:px-6 sm:py-2.5 sm:text-sm ${
+                  selectedCategory === category.id
+                    ? "bg-[#572D15] text-[#FCF8EF]"
                     : "text-[#2B160C] hover:text-[#572D15]"
                 }`}
               >
-                {category.label}
+                {category.name}
               </button>
             ))}
           </div>
@@ -138,27 +126,15 @@ export function ProductGrid() {
                 {/* Image */}
                 <div className="relative aspect-square bg-muted overflow-hidden">
                   <Image
-                    src={product.image || "/placeholder.svg"}
+                    src={product.image}
                     alt={product.name}
                     fill
                     className="object-cover boty-transition group-hover:scale-105"
                   />
                   {/* Badge */}
-                  {product.badge && (
-                    <span
-                      className={`absolute top-2 sm:top-4 left-2 sm:left-4 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs tracking-wide ${
-                        product.badge === "Promo"
-                          ? "bg-[#AA2D25] text-[#FCF8EF]"
-                          : product.badge === "Nouveau"
-                          ? "bg-[#EABC3D] text-[#572D15]"
-                          : "bg-[#C8982C] text-[#FCF8EF]"
-                      }`}
-                    >
-                      {product.badge}
-                    </span>
-                  )}
+                  <ProductBadge product={product} className="left-2 top-2 px-2 py-0.5 text-[10px] sm:left-4 sm:top-4 sm:px-3 sm:py-1 sm:text-xs" />
                   {/* Quick add button */}
-                  <button
+                  {!product.soldOut && <button
                     type="button"
                     className="absolute bottom-2 sm:bottom-4 right-2 sm:right-4 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#FCF8EF]/90 backdrop-blur-sm flex items-center justify-center opacity-100 sm:opacity-0 translate-y-0 sm:translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 boty-transition boty-shadow"
                     onClick={(e) => {
@@ -169,21 +145,14 @@ export function ProductGrid() {
                     aria-label="Ajouter au panier"
                   >
                     <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#572D15]" />
-                  </button>
+                  </button>}
                 </div>
 
                 {/* Info */}
                 <div className="p-3 sm:p-4 lg:p-5">
                   <h3 className="font-serif text-sm sm:text-base lg:text-lg text-[#572D15] mb-1 line-clamp-1">{product.name}</h3>
                   <p className="text-xs sm:text-sm text-[#2B160C] mb-2 sm:mb-3 line-clamp-2">{product.description}</p>
-                  <div className="flex items-center flex-wrap gap-1 sm:gap-2">
-                    <span className="text-sm sm:text-base font-medium text-[#572D15]">{formatPrice(product.price)}</span>
-                    {product.originalPrice && (
-                      <span className="text-xs sm:text-sm text-[#2B160C] line-through">
-                        {formatPrice(product.originalPrice)}
-                      </span>
-                    )}
-                  </div>
+                  <ProductPrice product={product} className="text-sm sm:text-base" />
                 </div>
               </div>
             </Link>

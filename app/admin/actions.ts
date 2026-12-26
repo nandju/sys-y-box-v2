@@ -12,6 +12,8 @@ import { getSupabase } from "@/lib/supabase/server"
 export interface FormState {
   error?: string
   success?: string
+  /** Page à ouvrir après un enregistrement réussi */
+  redirectTo?: string
 }
 
 const MAX_FAILURES = 8
@@ -71,12 +73,18 @@ export async function updateStatus(table: Table, id: string, status: string): Pr
   const valid = table === "orders" ? isOrderStatus(status) : isTable(table) && isRequestStatus(status)
   if (!valid) return { error: "Statut inconnu." }
 
-  const { data, error } = await requireSupabase().from(table).update({ status }).eq("id", id).select("id")
-  if (error || !data?.length) {
-    if (error) console.error("Changement de statut impossible :", error.message)
+  const supabase = requireSupabase()
+  // Pour une commande, la base remet aussi les articles en stock si elle est annulée.
+  const { error } =
+    table === "orders"
+      ? await supabase.rpc("set_order_status", { p_id: id, p_status: status })
+      : await supabase.from(table).update({ status }).eq("id", id)
+  if (error) {
+    if (error.code === "SY001") return { error: error.message }
+    console.error("Changement de statut impossible :", error.message)
     return { error: "Le statut n'a pas été enregistré. Réessayez." }
   }
-  revalidatePath("/admin", "layout")
+  revalidatePath("/", "layout")
   return {}
 }
 
@@ -84,12 +92,16 @@ export async function deleteEntry(table: Table, id: string): Promise<FormState> 
   await requireAdmin()
   if (!isTable(table)) return { error: "Demande invalide." }
 
-  const { error } = await requireSupabase().from(table).delete().eq("id", id)
+  const supabase = requireSupabase()
+  const { error } =
+    table === "orders"
+      ? await supabase.rpc("delete_order", { p_id: id })
+      : await supabase.from(table).delete().eq("id", id)
   if (error) {
     console.error("Suppression impossible :", error.message)
     return { error: "La suppression a échoué. Réessayez." }
   }
-  revalidatePath("/admin", "layout")
+  revalidatePath("/", "layout")
   return {}
 }
 

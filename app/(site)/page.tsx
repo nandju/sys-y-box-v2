@@ -8,17 +8,17 @@ import { CTABanner } from "@/components/boty/cta-banner"
 import { ContactBanner } from "@/components/boty/contact-banner"
 import { Footer } from "@/components/boty/footer"
 import SpecialOrderBubble from "@/components/special-order-bubble/SpecialOrderBubble"
-import DailyDealsSection from "@/components/daily-deals/Dailydealssection"
-import PremiumFlashSale from "@/components/premium-flash-sale/PremiumFlashSale"
+import { FlashDeals } from "@/components/daily-deals/flash-deals"
+import { PromoPopup } from "@/components/promo-popup/promo-popup"
 
 export default function HomePage() {
   return (
     <main>
-      <PremiumFlashSale />
+      <PromoPopup />
       <Header />
       <Hero />
       <TrustBadges />
-      {/* <DailyDealsSection /> */}
+      <FlashDeals />
       <ProductGrid />
       <FeatureSection />
       <Testimonials />
